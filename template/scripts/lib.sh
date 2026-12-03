@@ -412,6 +412,17 @@ ensure_tag_absent() {
   fi
 }
 
+# require_security_review <reviews-dir> <version>: dies before anything changes unless a report of that version exists (REQ-176).
+# The version must be a whole word in a file name, so 0.9.3 does not match 0.9.30 or 10.9.3.
+require_security_review() {
+  local dir=$1 version=$2 pattern file
+  pattern="(^|[^0-9.])$(printf '%s' "$version" | sed 's/[.+]/\\&/g')([^0-9]|\\.[^0-9]|\\.md$|$)"
+  for file in "$dir"/*.md; do # an unmatched glob stays literal and holds no version
+    grep -Eq "$pattern" <<<"${file##*/}" && return 0
+  done
+  die "no security review of $version in $dir; run the security review and save it there as <date>-pre-release-$version.md (REQ-176). Nothing was changed"
+}
+
 # stamp_release_or_restore <stamp-command> <version> <files...>: runs the command, which writes
 # the new version into the files; if it fails, restores them to HEAD (the release checked for a
 # clean tree first), then dies. The command runs in a subshell, so its own die is caught too.
