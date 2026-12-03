@@ -80,6 +80,14 @@ The workflow `xaden project adopt` writes passes the label as `SETTINGS_ACCEPTED
 
 The workflow `xaden-settings.yml` (REQ-160) makes this judgment independent of the pull request. It runs on `pull_request_target`, so GitHub reads it from the base branch and a pull request can neither edit nor delete it. It installs the Xaden version pinned on the base branch, verifies its checksum, fetches the pull request as git objects and compares both sides with `git show`: nothing of the pull request is checked out or run. An unknown scope (no merge base, a ref that is missing) fails the run. Make the job `settings` a required status check of the default branch, next to `xaden`. A project adopted before this workflow existed gets it from `xaden project pin` as `.github/workflows/xaden-settings.yml-dist`; rename it, merge it, and add the required check.
 
+On Forgejo Actions (REQ-185) the same `xaden-settings.yml` works: Forgejo also runs `pull_request_target` from the default branch, so a
+pull request cannot change its checker, and the workflow reads the timeline from the Forgejo API with `curl` instead of `gh`
+(`template/scripts/forgejo-timeline.sh` turns Forgejo's label and push entries into the events of the label rule; every push, forced or
+not, counts as a push). Add `settings` to the "Status check patterns" of the branch protection. Two differences: the automatic token
+has write permission there (the workflow runs nothing of the pull request, so no code of the pull request gets it), and the main
+workflow `xaden.yml` is not adapted to Forgejo yet. The Forgejo path is tested against the API's format, not yet on a Forgejo instance;
+the reasons are in `xaden/decisions/0002-forgejo-settings-check.md`.
+
 Limits: the label `xaden-settings-accepted` is as strong as the right to label (it counts only from a person other than the author, after the last push), and the settings check of `xaden.yml` is still there for a quick local result but is not what the ruleset trusts. Protect `xaden/xaden.conf`, `xaden/baselines/` and `.github/workflows/` with required review as well (CODEOWNERS and branch protection).
 A repository that was not adopted at the merge base, and every run outside a pull request, compares nothing.
 
