@@ -3,7 +3,7 @@ id: REQ-184
 type: job
 epic: quality-gates
 priority: should
-status: approved
+status: done
 updated: 2026-12-03
 paths: template/scripts/check.sh, template/scripts/report-lib.sh, template/scripts/check-settings.sh
 ---
