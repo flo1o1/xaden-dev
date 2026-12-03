@@ -3,7 +3,7 @@ id: REQ-180
 type: job
 epic: assistant-guidance
 priority: should
-status: approved
+status: done
 updated: 2026-12-03
 paths: template/prompts/kickoff.md
 ---
