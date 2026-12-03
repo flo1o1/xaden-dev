@@ -20,7 +20,7 @@ ROOT="${PROJECT_ROOT:-$(cd "$SCRIPTS/.." && pwd)}"
 source "$SCRIPTS/lib.sh"
 layout_init "$ROOT"
 
-CONTROLLED_KEYS='^(mode|missing-tools|hook-checks|expect|check\.[a-z0-9-]+|findings-status\.[a-z0-9-]+|require-signature|settings-review|version|checksum|aidd-[a-z]+)[[:space:]]*='
+CONTROLLED_KEYS='^(mode|workflow|missing-tools|hook-checks|expect|check\.[a-z0-9-]+|findings-status\.[a-z0-9-]+|require-signature|settings-review|version|checksum|aidd-[a-z]+)[[:space:]]*='
 WORKFLOW_PATHS=".github/workflows/xaden.yml .github/workflows/xaden-settings.yml"
 BASELINE_FILE_PATTERN='^[a-z0-9-]+\.txt$' # a name from a pull request reaches the log: only plain names do
 
@@ -80,8 +80,8 @@ settings_changes() {
 [ "${EVENT_NAME:-}" = "pull_request" ] || exit 0
 if [ -n "${HEAD_REF:-}" ]; then
   # the trusted run: the scope must be known, because unknown must not mean unchanged (REQ-102, REQ-160)
-  printf '%s' "$HEAD_REF" | grep -Eq '^[A-Za-z0-9._/-]+$' || die "HEAD_REF is not a plain ref name"
-  printf '%s' "${BASE_REF:-}" | grep -Eq '^[A-Za-z0-9._/-]+$' || die "BASE_REF is not a plain branch name"
+  grep -Eq '^[A-Za-z0-9._/-]+$' <<<"$HEAD_REF" || die "HEAD_REF is not a plain ref name"
+  grep -Eq '^[A-Za-z0-9._/-]+$' <<<"${BASE_REF:-}" || die "BASE_REF is not a plain branch name"
   git -C "$ROOT" rev-parse -q --verify "$HEAD_REF^{commit}" >/dev/null || die "HEAD_REF $HEAD_REF is not a commit in this checkout"
   BASE="$(git -C "$ROOT" merge-base "$HEAD_REF" "origin/$BASE_REF" 2>/dev/null)" || die "no merge base of $HEAD_REF and origin/$BASE_REF; fetch both with their history"
 else

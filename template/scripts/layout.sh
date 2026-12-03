@@ -75,6 +75,25 @@ project_mode() {
   case " $CHECK_MODES " in *" $mode "*) printf '%s' "$mode" ;; *) die "xaden/xaden.conf: mode must be one of: $CHECK_MODES (got: $mode)" ;; esac
 }
 
+# The ways to work on a change (REQ-182): a worktree per change, or one branch at a time in the checkout.
+WORKFLOWS="worktrees branches"
+
+# project_workflow <project-root>: the workflow of the project; worktrees when xaden.conf names none.
+project_workflow() {
+  local workflow
+  workflow="$(conf_get "$1/$TEAM_DIR_NAME/$CONF_NAME" workflow worktrees)"
+  case " $WORKFLOWS " in *" $workflow "*) printf '%s' "$workflow" ;; *) die "xaden/xaden.conf: workflow must be one of: $WORKFLOWS (got: $workflow)" ;; esac
+}
+
+# workflow_text <workflow>: filter; keeps the text between <!-- workflow:<workflow> --> and <!-- /workflow -->,
+# drops the other workflows' text and the marker lines (REQ-182).
+workflow_text() {
+  awk -v want="$1" '
+    /^<!-- workflow:[a-z]+ -->$/ { mode = substr($0, 15); sub(/ -->$/, "", mode); skip = (mode != want); next }
+    /^<!-- \/workflow -->$/ { skip = 0; next }
+    !skip'
+}
+
 # --- the rules and prompts of an adopted project --------------------------------------
 # The tooling is not copied into the repository, so the texts that name project paths are
 # rewritten to the commands and folders an adopted project has.
@@ -132,20 +151,20 @@ adopted_rules_text() {
 }
 
 # shellcheck disable=SC2016 # backticks are Markdown, not command substitution
-# render_rules: the content of xaden/RULES.md, from the rules of the Xaden that
+# render_rules [workflow]: the content of xaden/RULES.md, from the rules of the Xaden that
 # is running: the template's AGENTS.md for an adopted project. The topics moved to docs/rules/
 # (REQ-126) are read with `xaden doc rules-<topic>`, which applies the same filter.
 render_rules() {
   printf '<!-- Generated from Xaden %s by `xaden project adopt` and `xaden project pin`. Generated, do not edit: change the rules by upgrading Xaden. -->\n\n' \
     "$(tr -d '[:space:]' <"$TOOLS_DIR/../VERSION" 2>/dev/null || tr -d '[:space:]' <"$TOOLS_DIR/VERSION")"
-  adopted_rules_text <"$TOOLS_DIR/AGENTS.md"
+  workflow_text "${1:-worktrees}" <"$TOOLS_DIR/AGENTS.md" | adopted_rules_text
 }
 
-# render_rule_topic <topic>: one file of docs/rules/ for an adopted project (xaden doc rules-<topic>).
+# render_rule_topic <topic> [workflow]: one file of docs/rules/ for an adopted project (xaden doc rules-<topic>).
 render_rule_topic() {
   printf '%s' "$1" | grep -Eq '^[a-z-]+$' || die "invalid rules topic: $1"
   [ -f "$TOOLS_DIR/docs/rules/$1.md" ] || die "no such rules topic: $1"
-  adopted_rules_text <"$TOOLS_DIR/docs/rules/$1.md"
+  workflow_text "${2:-worktrees}" <"$TOOLS_DIR/docs/rules/$1.md" | adopted_rules_text
 }
 
 # resolve_prompt <name>: path of the prompt for an adopted project: the team's own in

@@ -397,8 +397,9 @@ refuse_commit_on_protected_branch() {
   git rev-parse -q --verify MERGE_HEAD >/dev/null && return 0
   branch="$(git symbolic-ref -q --short HEAD)" || return 0
   case " $PROTECTED_BRANCHES " in *" $branch "*) ;; *) return 0 ;; esac
-  die "commits on $branch go through a pull request (AGENTS.md §7). Start the change in its own folder:
-  git worktree add worktrees/<slug> -b <type>/<slug> $branch
+  die "commits on $branch go through a pull request (AGENTS.md §7). Start the change on its own branch:
+  git worktree add worktrees/<slug> -b <type>/<slug> $branch   (workflow = worktrees)
+  git switch -c <type>/<slug>                                  (workflow = branches)
 Override only when told to commit on $branch: ALLOW_MAIN_COMMIT=1 git commit ..."
 }
 

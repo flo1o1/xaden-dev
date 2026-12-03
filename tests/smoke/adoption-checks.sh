@@ -248,6 +248,9 @@ test_scope_of_changed_files() {
   pull_request "chore: go solo" "printf 'settings-review = solo\\n' >>xaden/xaden.conf"
   trusted_run
   assert "REQ-174 a pull request that sets settings-review is reported and fails" grep -q 'now: settings-review = solo' "$XOUT"
+  pull_request "chore: work in branches" "sed -i.bak 's/^workflow = .*/workflow = branches/' xaden/xaden.conf && rm -f xaden/xaden.conf.bak"
+  trusted_run
+  assert "REQ-182 a pull request that changes the workflow is reported and fails" bash -c 'test "$1" -ne 0 && grep -q "now: workflow = branches" "$2"' _ "$XRC" "$XOUT"
   pull_request "chore: old release" "sed -i.bak 's/^version = .*/version = 0.0.1/' xaden/xaden.conf && rm -f xaden/xaden.conf.bak"
   trusted_run
   assert "REQ-160 a pull request that pins an older Xaden is judged by the base" grep -q 'now: version = 0.0.1' "$XOUT"
