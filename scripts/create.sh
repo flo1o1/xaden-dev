@@ -53,7 +53,7 @@ parse_arguments() {
         case "${1:-}" in python | node) STACK=$1 ;; *) die "--stack must be python or node" ;; esac ;;
       --assistants)
         shift
-        printf '%s' "${1:-}" | grep -Eq '^[a-z0-9]+(,[a-z0-9]+)*$' || die "--assistants takes a comma separated list such as claude,codex"
+        grep -Eq '^[a-z0-9]+(,[a-z0-9]+)*$' <<<"${1:-}" || die "--assistants takes a comma separated list such as claude,codex"
         ADOPT_ASSISTANTS=$1 ;;
       --remote)
         shift
@@ -191,7 +191,7 @@ summary() {
   info "checks now"
   result="$(cd "$TARGET" && PROJECT_ROOT="$TARGET" "$SCAFFOLD_ROOT/template/scripts/check.sh" 2>&1)" || true
   printf '%s\n' "$result" | grep -E '^==> summary|SKIPPED|INCOMPLETE|failed|gap:' || true
-  if printf '%s' "$result" | grep -Eq 'INCOMPLETE|SKIPPED|, [1-9][0-9]* failed|[1-9][0-9]* check\(s\) failed'; then
+  if grep -Eq 'INCOMPLETE|SKIPPED|, [1-9][0-9]* failed|[1-9][0-9]* check\(s\) failed' <<<"$result"; then
     warn "not all checks pass or ran yet: install the tools above, write the first test (xaden prompt kickoff), then run: xaden check"
   else
     ok "all checks passed"

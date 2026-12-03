@@ -34,7 +34,7 @@ is_commit() { git -C "$ROOT" rev-parse -q --verify "$1^{commit}" >/dev/null 2>&1
 ci_range() {
   local default_branch="${DEFAULT_BRANCH:-main}" base
   if [ "${EVENT_NAME:-}" = "pull_request" ]; then
-    printf '%s' "${BASE_REF:-}" | grep -Eq '^[A-Za-z0-9._/-]+$' || cannot_run "invalid BASE_REF: ${BASE_REF:-<empty>}"
+    grep -Eq '^[A-Za-z0-9._/-]+$' <<<"${BASE_REF:-}" || cannot_run "invalid BASE_REF: ${BASE_REF:-<empty>}"
     printf 'origin/%s..HEAD' "$BASE_REF"
     return 0
   fi

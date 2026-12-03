@@ -156,7 +156,7 @@ gate_run() {
     return 0
   fi
   if [ "$status" -eq 0 ]; then
-    CHECKS_PASSED=$((CHECKS_PASSED + 1))
+    check_passed "$label"
     gate_shrink_baseline "$keys" "$(gate_baseline_file "$name")"
     rm -f "$output" "$keys"
     return 0
@@ -165,10 +165,14 @@ gate_run() {
   # after some findings, a misconfiguration): nothing to baseline or filter
   if [ ! -s "$keys" ] || ! gate_is_findings_status "$status" "$name"; then
     cat "$output" >&2
+    if [ "$mode" = "advisory" ]; then
+      warn "$label failed (advisory mode: not blocking)"
+      record_check warned "$label" "" "$output"
+    else
+      warn "$label failed (exit status $status)"
+      check_failed "$label" "$output"
+    fi
     rm -f "$output" "$keys"
-    if [ "$mode" = "advisory" ]; then warn "$label failed (advisory mode: not blocking)"; return 0; fi
-    warn "$label failed (exit status $status)"
-    FAILURES=$((FAILURES + 1))
     return 0
   fi
   new="$(mktemp)"
@@ -188,14 +192,15 @@ gate_run() {
   gate_shrink_baseline "$keys" "$(gate_baseline_file "$name")"
   count="$(wc -l <"$new" | tr -d ' ')"
   if [ "$count" -eq 0 ]; then
-    CHECKS_PASSED=$((CHECKS_PASSED + 1))
+    check_passed "$label"
   elif [ "$mode" = "advisory" ]; then
     warn "$label: $count violation(s) (advisory mode: not blocking)"
     sed 's/^/  /' "$new" >&2
+    record_check warned "$label" "" "$new"
   else
     warn "$label: $count new violation(s) (mode $mode; the baseline holds the ones from before adoption)"
     sed 's/^/  /' "$new" >&2
-    FAILURES=$((FAILURES + 1))
+    check_failed "$label" "$new"
   fi
   rm -f "$output" "$keys" "$new"
 }
