@@ -147,6 +147,8 @@ test_prerelease_release() {
   assert_fails_with "REQ-166 pre needs a pre-release" "not a pre-release" bash -c "$release pre"
   assert_fails_with "REQ-166 a bad id changes nothing" "pre-release id" bash -c "$release minor --pre 1x"
   assert "REQ-166 refused releases left VERSION unchanged" test "$(version)" = "0.0.1"
+  for v in 0.1.0-alpha 0.1.0-alpha.2 0.1.0; do printf '# Review\n' >"$DEMO/xaden/security-reviews/2026-01-01-pre-release-$v.md"; done
+  git -C "$DEMO" add xaden/security-reviews && git -C "$DEMO" commit -q --no-verify -m "docs: security reviews of the pre-releases"
   assert "REQ-166 minor --pre alpha" bash -c "$release minor --pre alpha"
   assert "REQ-166 VERSION is the pre-release" test "$(version)" = "0.1.0-alpha"
   assert "REQ-166 the pre-release has its own changelog section" grep -q '^## \[0.1.0-alpha\]' "$DEMO/CHANGELOG.md"
