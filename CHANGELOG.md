@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Changed
+- `xaden project release` and `scripts/release-scaffold.sh` refuse a release unless the security reviews folder holds a report with the new version in its file name, for example `2026-12-03-pre-release-0.9.3.md`; the run stops before anything changes and names the expected file. Save the report of the security review there before you release (REQ-176).
+
 ## [0.9.2] - 2026-12-03
 
 ### Changed
