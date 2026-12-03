@@ -188,7 +188,7 @@ test_epic_loop() {
   assert "REQ-124 the index lists the prompt" grep -q '^| \[\[epic\]\] .*`/xaden-epic`' "$TPL/prompts/00-index.md"
   assert "REQ-124 the prompt is short enough for small models" test "$(wc -l <"$prompt" | tr -d ' ')" -le 60
   assert "REQ-124 the list and the order are an approval point before the first change" bash -c 'tr -s "[:space:]" " " <"$1" | grep -q "Approval point:\*\* show me the requirements in the order.*Make no change before my go"' _ "$prompt"
-  assert "REQ-124 each requirement is a normal change with its own commit" bash -c 'tr -s "[:space:]" " " <"$1" | grep -q "own branch and worktree.*its own commit with .Refs: REQ-nnn.; never two requirements in one commit"' _ "$prompt"
+  assert "REQ-124 each requirement is a normal change with its own commit" bash -c 'tr -s "[:space:]" " " <"$1" | grep -q "own branch as .docs/rules/git.md. says.*its own commit with .Refs: REQ-nnn.; never two requirements in one commit"' _ "$prompt"
   assert "REQ-124 the loop stops on a red check, an approval point, a size change and a wrong criterion" bash -c 'tr -s "[:space:]" " " <"$1" | grep -q "Stop.* when a check is red.*approval point I have not given.*larger than its size.*acceptance criterion is wrong"' _ "$prompt"
   assert "REQ-124 the retry rule applies before a second attempt" bash -c 'tr -s "[:space:]" " " <"$1" | grep -q "before a second attempt name which of scope, names, tests or context you change"' _ "$prompt"
   assert "REQ-124 an approved requirement is never edited on its own" bash -c 'tr -s "[:space:]" " " <"$1" | grep -q "Never edit an approved requirement on your own"' _ "$prompt"
