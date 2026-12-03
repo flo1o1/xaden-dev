@@ -3,7 +3,7 @@ id: REQ-178
 type: job
 epic: security
 priority: should
-status: approved
+status: done
 updated: 2026-12-03
 paths: scripts/adopt.sh, scripts/adopt-lib.sh
 ---
