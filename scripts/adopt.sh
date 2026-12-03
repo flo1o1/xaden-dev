@@ -49,7 +49,7 @@ usage() {
 }
 
 # is_codeowner <text>: true for @user or @org/team, the forms a CODEOWNERS file accepts here.
-is_codeowner() { printf '%s' "$1" | grep -Eq '^@[A-Za-z0-9][A-Za-z0-9-]*(/[A-Za-z0-9._-]+)?$'; }
+is_codeowner() { grep -Eq '^@[A-Za-z0-9][A-Za-z0-9-]*(/[A-Za-z0-9._-]+)?$' <<<"$1"; }
 
 # parse_arguments <args...>: sets the choices.
 parse_arguments() {
@@ -77,11 +77,11 @@ parse_arguments() {
         case "${1:-}" in conventional | other) ADOPT_CONVENTION=$1 ;; *) die "--commit-convention must be conventional or other" ;; esac ;;
       --assistants)
         shift
-        printf '%s' "${1:-}" | grep -Eq '^[a-z0-9]+(,[a-z0-9]+)*$' || die "--assistants takes a comma separated list such as claude,codex"
+        grep -Eq '^[a-z0-9]+(,[a-z0-9]+)*$' <<<"${1:-}" || die "--assistants takes a comma separated list such as claude,codex"
         ADOPT_ASSISTANTS=$1 ;;
       --check)
         shift
-        printf '%s' "${1:-}" | grep -Eq '^[a-z][a-z0-9-]*=.+$' || die "--check takes <kind>=<command>, for example --check test=\"make verify\""
+        grep -Eq '^[a-z][a-z0-9-]*=.+$' <<<"${1:-}" || die "--check takes <kind>=<command>, for example --check test=\"make verify\""
         ADOPT_CHECKS="$ADOPT_CHECKS${ADOPT_CHECKS:+$'\n'}$1" ;;
       -h | --help) usage; exit 0 ;;
       *) die "unknown option: $1 (xaden project adopt --help)" ;;

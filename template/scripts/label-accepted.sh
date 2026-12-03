@@ -13,8 +13,8 @@ set -uo pipefail
 label_accepted() {
   local file="$1" author="$2" head_epoch="$3" label="$4" review="${5:-team}" solo=false answer
   [ "$review" = "solo" ] && solo=true
-  printf '%s' "$author" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9-]*(\[bot\])?$' || { echo false; return 0; }
-  printf '%s' "$head_epoch" | grep -Eq '^[0-9]{1,12}$' || { echo false; return 0; }
+  grep -Eq '^[A-Za-z0-9][A-Za-z0-9-]*(\[bot\])?$' <<<"$author" || { echo false; return 0; }
+  grep -Eq '^[0-9]{1,12}$' <<<"$head_epoch" || { echo false; return 0; }
   command -v jq >/dev/null 2>&1 || { echo false; return 0; }
   answer="$(jq -rs --arg author "$author" --argjson head "$head_epoch" --arg label "$label" --argjson solo "$solo" '
       [ .[] | if type == "array" then .[] else . end ] as $events

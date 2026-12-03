@@ -34,7 +34,7 @@ exception_problems() {
     }' "$1"
 }
 
-printf '%s' "$TODAY" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' || die "CHECK_DATE must be YYYY-MM-DD (got: $TODAY)"
+grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' <<<"$TODAY" || die "CHECK_DATE must be YYYY-MM-DD (got: $TODAY)"
 if [ ! -f "$EXCEPTIONS_FILE" ]; then # projects generated before REQ-030 have none
   echo "no ${EXCEPTIONS_FILE#"$ROOT"/}; nothing to check"
   exit 0
