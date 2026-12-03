@@ -23,6 +23,7 @@ main() {
   [ -z "$(git status --porcelain)" ] || die "working tree not clean; commit or stash first"
   next="$(bump_version "$(tr -d '[:space:]' <VERSION)" "$part")"
   ensure_tag_absent "v$next"
+  require_security_review "$ROOT/xaden/security-reviews" "$next"
   fragments="$(changelog_fragments .)"
   while IFS= read -r fragment; do
     [ -z "$fragment" ] || release_files+=("$fragment")

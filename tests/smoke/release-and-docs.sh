@@ -17,6 +17,7 @@ test_changelog_fragments() {
   printf '# Fragments\n' >"$copy/changelog.d/README.md"
   printf '### Added\n- First fragment.\n' >"$copy/changelog.d/REQ-171-first.md"
   printf '### Fixed\n- Second fragment.\n' >"$copy/changelog.d/REQ-171-second.md"
+  mkdir -p "$copy/xaden/security-reviews" && for v in 0.1.1 0.1.2 0.1.3; do printf '# Review\n' >"$copy/xaden/security-reviews/2026-01-01-pre-release-$v.md"; done
   git -C "$copy" init -q -b main && git -C "$copy" add . && git -C "$copy" commit -q -m 'chore: init'
   assert "REQ-171 fragments leave the shared changelog untouched until release" test "$(cat "$copy/CHANGELOG.md")" = "$changelog"
   assert "REQ-171 project release assembles fragments" "$copy/scripts/release.sh" patch
@@ -60,6 +61,7 @@ test_scaffold_release_failures() {
   printf '0.1.0\n' >"$copy/VERSION"
   mkdir -p "$copy/xaden" && printf 'version = 0.1.0\n' >"$copy/xaden/xaden.conf"
   printf '# Changelog\n\n## [Unreleased]\n\n- change\n' >"$copy/CHANGELOG.md"
+  mkdir -p "$copy/xaden/security-reviews" && printf '# Review\n' >"$copy/xaden/security-reviews/2026-01-01-pre-release-0.1.1.md"
   git -C "$copy" init -q -b main && git -C "$copy" add -A && git -C "$copy" commit -q -m "chore: init"
   head="$(git -C "$copy" rev-parse HEAD)"
   chmod 444 "$copy/VERSION"
@@ -77,6 +79,9 @@ test_release() {
     >"$DEMO/xaden/requirements/first-epic/EPIC.md"
   PROJECT_ROOT="$DEMO" "$SCAFFOLD_ROOT/template/scripts/req.sh" index >/dev/null
   git -C "$DEMO" commit -q --no-verify -am "docs(requirements): replace placeholder"
+  assert_fails_with "REQ-176 release without a security review of its version stops" "no security review of 0.0.1" bash -c "cd '$DEMO' && xaden project release patch"
+  mkdir -p "$DEMO/xaden/security-reviews" && printf '# Review\n' >"$DEMO/xaden/security-reviews/2026-01-01-pre-release-0.0.1.md"
+  git -C "$DEMO" add xaden/security-reviews && git -C "$DEMO" commit -q --no-verify -m "docs: security review of 0.0.1"
   if need_tool gitleaks "release without scanner fixture"; then
     assert_fails "release fails when a required scanner is missing" bash -c "cd '$DEMO' && PATH='$(path_without gitleaks)' xaden project release patch"
     assert "failed release left VERSION unchanged" test "$(tr -d '[:space:]' <"$DEMO/VERSION")" = "0.0.0"
@@ -380,7 +385,22 @@ test_scaffold_release_check_option() {
   printf '0.1.0\n' >"$base/VERSION"
   mkdir -p "$base/xaden" && printf 'version = 0.1.0\n' >"$base/xaden/xaden.conf"
   printf '# Changelog\n\n## [Unreleased]\n\n- change\n' >"$base/CHANGELOG.md"
+  mkdir -p "$base/xaden/security-reviews" && printf '# Review\n' >"$base/xaden/security-reviews/2026-01-01-pre-release-0.1.1.md"
   git -C "$base" init -q -b main && git -C "$base" add -A && git -C "$base" commit -q -m "chore: init"
+
+  # REQ-176: no release without a security review of that version (checked before anything changes)
+  copy="$WORKDIR/scaffold-release-unreviewed" && rm -rf "$copy" && cp -R "$base" "$copy"
+  git -C "$copy" rm -q -r xaden/security-reviews && git -C "$copy" commit -q -m "chore: no review"
+  head="$(git -C "$copy" rev-parse HEAD)"
+  assert_fails_with "REQ-176 a release without a security review stops" 'no security review of 0.1.1' "$copy/scripts/release-scaffold.sh" patch
+  assert "REQ-176 a stopped release changes nothing" test "$(git -C "$copy" rev-parse HEAD)$(git -C "$copy" status --porcelain)$(cat "$copy/VERSION")" = "${head}0.1.0"
+  mkdir -p "$copy/xaden/security-reviews"
+  for name in 2026-01-01-pre-release-0.1.10.md 2026-01-01-pre-release-10.1.1.md 2026-01-01-pre-release-0.1.1.txt; do : >"$copy/xaden/security-reviews/$name"; done
+  git -C "$copy" add -A && git -C "$copy" commit -q -m "chore: near misses"
+  assert_fails_with "REQ-176 0.1.10, 10.1.1 and a non-markdown file are not a review of 0.1.1" 'no security review of 0.1.1' "$copy/scripts/release-scaffold.sh" patch
+  : >"$copy/xaden/security-reviews/2026-01-01-releases-0.1.0-and-0.1.1.md"
+  git -C "$copy" add -A && git -C "$copy" commit -q -m "docs: review"
+  assert "REQ-176 a report that names the version in a longer file name counts" "$copy/scripts/release-scaffold.sh" patch
 
   copy="$WORKDIR/scaffold-release-default" && rm -rf "$copy" && cp -R "$base" "$copy"
   out="$(CHECK_MARKER="$copy.ran" "$copy/scripts/release-scaffold.sh" patch 2>&1)" || true
