@@ -30,6 +30,7 @@ test_clean_code_guidance() {
   assert "REQ-179 the rules put deterministic tests first" grep -q 'Deterministic first: script, same result on same input, exit code' "$TPL/AGENTS.md"
   assert "REQ-179 the rules make a model's judgement an exception with its reason" grep -q "model judging .* exception, reason written next to the check" "$TPL/AGENTS.md"
   assert "REQ-179 the requirements rules explain it" grep -q 'Deterministic first' "$TPL/docs/rules/requirements.md"
+  # shellcheck disable=SC2016 # the program is single-quoted on purpose: $1 is its argument
   assert "REQ-179 the feature and bugfix prompts name it" bash -c 'grep -q "deterministic" "$1/prompts/feature.md" && grep -q "deterministic" "$1/prompts/bugfix.md"' _ "$TPL"
   # REQ-041 design, test and refactoring practices
   local practice
