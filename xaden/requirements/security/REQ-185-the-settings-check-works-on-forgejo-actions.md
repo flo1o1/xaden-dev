@@ -3,7 +3,7 @@ id: REQ-185
 type: quality
 epic: security
 priority: could
-status: approved
+status: done
 updated: 2026-12-03
 paths: scripts/adopt/settings-gate.yml, template/scripts/forgejo-timeline.sh, template/scripts/label-accepted.sh
 ---

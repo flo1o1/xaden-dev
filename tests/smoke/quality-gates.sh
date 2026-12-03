@@ -543,6 +543,21 @@ test_label_accepted() {
   assert "REQ-160 a bad author name is not accepted" test "$("$script" "$timeline" 'a b;c' 1000000000)" = false
   assert "REQ-160 a bad commit time is not accepted" test "$("$script" "$timeline" Author soon)" = false
   assert "REQ-160 missing arguments are not accepted" test "$("$script" 2>/dev/null)" = false
+  # REQ-185 a Forgejo timeline (shape seen on codeberg.org) goes through forgejo-timeline.sh into the same rule
+  local forgejo="$TPL/scripts/forgejo-timeline.sh"
+  fj() { printf '{"type":"label","body":"%s","label":{"name":"%s"},"user":{"login":"%s"},"created_at":"%s"}' "$1" "$2" "$3" "$4"; }
+  fjpush() { printf '{"type":"pull_push","body":"{\\"is_force_push\\":%s}","label":null,"user":{"login":"Author"},"created_at":"%s"}' "$1" "$2"; }
+  printf '[%s,{"type":"comment","body":"hi","user":{"login":"x"},"created_at":"2001-09-10T00:00:00Z"}]' "$(fj 1 xaden-settings-accepted Reviewer 2001-09-10T00:00:00+02:00)" >"$timeline"
+  assert "REQ-185 a Forgejo label from another person after the push counts" test "$("$forgejo" "$timeline" | "$script" - Author 1000000000)" = true
+  assert "REQ-185 a Forgejo label from the author does not count" test "$("$forgejo" "$timeline" | "$script" - Reviewer 1000000000)" = false
+  printf '[%s]\n[%s]' "$(fj 1 xaden-settings-accepted Reviewer 2001-09-10T00:00:00Z)" "$(fj '' xaden-settings-accepted Reviewer 2001-09-10T01:00:00Z)" >"$timeline"
+  assert "REQ-185 a Forgejo label removed on a later page does not count" test "$("$forgejo" "$timeline" | "$script" - Author 1000000000)" = false
+  printf '[%s,%s]' "$(fj 1 xaden-settings-accepted Reviewer 2001-09-10T00:00:00Z)" "$(fjpush false 2001-09-11T00:00:00Z)" >"$timeline"
+  assert "REQ-185 any Forgejo push after the label, forced or not, makes it not count" test "$("$forgejo" "$timeline" | "$script" - Author 1000000000)" = false
+  printf 'not json' >"$timeline"
+  assert "REQ-185 an unreadable Forgejo timeline fails the conversion" bash -c '! "$1" "$2" >/dev/null 2>&1' _ "$forgejo" "$timeline"
+  assert "REQ-185 and the label does not count" test "$("$forgejo" "$timeline" 2>/dev/null | "$script" - Author 1000000000)" = false
+  assert "REQ-185 the settings workflow reads Forgejo's API only off github.com" bash -c 'grep -q "GITHUB_SERVER_URL:-https://github.com}\" = \"https://github.com\"" "$1" && grep -q "/api/v1/repos/" "$1" && grep -q "forgejo-timeline.sh" "$1"' _ "$SCAFFOLD_ROOT/scripts/adopt/settings-gate.yml"
 }
 
 test_quiet_output
