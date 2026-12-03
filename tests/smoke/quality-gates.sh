@@ -555,8 +555,10 @@ test_label_accepted() {
   printf '[%s,%s]' "$(fj 1 xaden-settings-accepted Reviewer 2001-09-10T00:00:00Z)" "$(fjpush false 2001-09-11T00:00:00Z)" >"$timeline"
   assert "REQ-185 any Forgejo push after the label, forced or not, makes it not count" test "$("$forgejo" "$timeline" | "$script" - Author 1000000000)" = false
   printf 'not json' >"$timeline"
+  # shellcheck disable=SC2016 # the program is single-quoted on purpose: $1 is its argument
   assert "REQ-185 an unreadable Forgejo timeline fails the conversion" bash -c '! "$1" "$2" >/dev/null 2>&1' _ "$forgejo" "$timeline"
   assert "REQ-185 and the label does not count" test "$("$forgejo" "$timeline" 2>/dev/null | "$script" - Author 1000000000)" = false
+  # shellcheck disable=SC2016 # the program is single-quoted on purpose: $1 is its argument
   assert "REQ-185 the settings workflow reads Forgejo's API only off github.com" bash -c 'grep -q "GITHUB_SERVER_URL:-https://github.com}\" = \"https://github.com\"" "$1" && grep -q "/api/v1/repos/" "$1" && grep -q "forgejo-timeline.sh" "$1"' _ "$SCAFFOLD_ROOT/scripts/adopt/settings-gate.yml"
 }
 
