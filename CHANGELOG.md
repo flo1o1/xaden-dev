@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Changed
+- `xaden project add-preset` no longer writes a tool's file when the project configures that tool elsewhere (`[tool.ruff]` or `[tool.mypy]` in `pyproject.toml`, `[mypy]` in `setup.cfg`, `.eslintrc*`, `eslintConfig` in `package.json` and similar); it names the place and offers `<file>.xaden-new`. `--only <tool,...>` takes part of a preset, and the preset, from `add-preset` or `adopt`, ends with a list of what was written, skipped and mapped (REQ-181, issue 150).
+
 ## [0.9.2] - 2026-12-03
 
 ### Changed

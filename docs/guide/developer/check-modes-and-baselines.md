@@ -80,7 +80,7 @@ You can close a gap in two ways:
 xaden project add-preset python
 ```
 
-- `xaden project add-preset python`: writes the preset's configuration at the repository root where its tools expect it, maps the check commands in `xaden/xaden.conf` (including `pip-audit` and Bandit for Python, `npm audit` for Node), and prints the command that installs the tools. You run that command yourself. A file you already have is never overwritten; Xaden shows the difference and asks before it saves its version next to yours as `<file>.xaden-new`.
+- `xaden project add-preset python`: writes the preset's configuration at the repository root where its tools expect it, maps the check commands in `xaden/xaden.conf` (including `pip-audit` and Bandit for Python, `npm audit` for Node), and prints the command that installs the tools. You run that command yourself. A file you already have is never overwritten; Xaden shows the difference and asks before it saves its version next to yours as `<file>.xaden-new`. A tool you configure elsewhere keeps that configuration (REQ-181): with `[tool.ruff]` in `pyproject.toml`, `[mypy]` in `setup.cfg`, `[tool.mypy]`, `.eslintrc*`, another `eslint.config.*` or `eslintConfig` in `package.json`, Xaden writes no file for that tool, names where it found the configuration and still maps its check. `--only ruff,pytest` takes part of a preset: only the named tools' files are written and only their checks mapped (Python: `ruff`, `mypy`, `pytest`, `pip-audit`, `bandit`; Node: `eslint`, `node-test`, `tsc`, `npm-audit`). The run ends with a list of the files written, the files skipped and why, and the checks mapped.
 
 Which checks each layout runs, and which an adopted project does not: [What Xaden checks](what-xaden-checks.md).
 
