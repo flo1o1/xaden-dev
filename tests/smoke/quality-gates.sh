@@ -208,6 +208,63 @@ test_missing_tools() {
   edit_file "$conf" '/^missing-tools = /d'
 }
 
+# REQ-183 the completion report comes from the last full run, and a pasted one is checked against it
+test_completion_report() {
+  local conf="$DEMO/xaden/xaden.conf" restricted report="$WORKDIR/report.txt" record
+  restricted="$(path_without gitleaks)"
+  record="$(git -C "$DEMO" rev-parse --absolute-git-dir)/xaden/last-check"
+  printf 'check.boom = sh -c "echo boom-line; exit 3"\n' >>"$conf"
+  bash -c "cd '$DEMO' && PATH='$restricted' '$DEMO_TOOLS/check.sh' --report" >"$WORKDIR/report.out" 2>&1 || true
+  assert "REQ-183 the run is recorded under the git directory" test -s "$record"
+  assert "REQ-183 nothing is recorded in the working tree" test -z "$(git -C "$DEMO" status --porcelain | grep -v 'xaden/xaden.conf')"
+  # shellcheck disable=SC2016 # the program is single-quoted on purpose: $1 is its argument
+  assert "REQ-183 the report lists a failed check with its lines" bash -c 'grep -q "^  failed: check: boom$" "$1" && grep -q "^    > boom-line$" "$1"' _ "$WORKDIR/report.out"
+  assert "REQ-183 the report lists a passed check" grep -q '^  passed: ' "$WORKDIR/report.out"
+  assert "REQ-183 the report lists the skipped check with its reason" grep -q "^  skipped: secret scan (gitleaks) — 'gitleaks' not installed$" "$WORKDIR/report.out"
+  # shellcheck disable=SC2016 # the program is single-quoted on purpose: $1 is its argument
+  assert "REQ-183 the findings and evidence lines are left to fill in" bash -c 'grep -q "^Unresolved findings: <" "$1" && grep -q "^Acceptance evidence: <" "$1"' _ "$WORKDIR/report.out"
+  sed -n '/^COMPLETION REPORT$/,/^Acceptance evidence:/p' "$WORKDIR/report.out" >"$report"
+  assert "REQ-183 the pasted report of the last run passes" bash -c "cd '$DEMO' && '$DEMO_TOOLS/check.sh' --verify-report '$report'"
+  sed 's/^  failed: check: boom$/  passed: check: boom/' "$report" >"$report.faked"
+  assert_fails_with "REQ-183 a failed check reported as passed fails" "does not match the last run" \
+    bash -c "cd '$DEMO' && '$DEMO_TOOLS/check.sh' --verify-report '$report.faked'"
+  grep -v '^  skipped: ' "$report" >"$report.short"
+  assert_fails_with "REQ-183 a check left out fails" "does not match the last run" \
+    bash -c "cd '$DEMO' && '$DEMO_TOOLS/check.sh' --verify-report '$report.short'"
+  printf 'later\n' >"$DEMO/later.txt"
+  assert_fails_with "REQ-183 a run older than the working tree fails" "older than the current commit or working tree" \
+    bash -c "cd '$DEMO' && '$DEMO_TOOLS/check.sh' --verify-report '$report'"
+  rm -f "$DEMO/later.txt" "$record"
+  assert_fails_with "REQ-183 without a recorded run it says what to run" "run: xaden check --report" \
+    bash -c "cd '$DEMO' && '$DEMO_TOOLS/check.sh' --verify-report '$report'"
+  edit_file "$conf" '/^check.boom = /d'
+}
+
+# REQ-184 a delegated check names a CI job, shows its state for HEAD and never counts as passed
+test_delegated_checks() {
+  local conf="$DEMO/xaden/xaden.conf" fakes="$WORKDIR/fake-gh" nogh
+  mkdir -p "$fakes"
+  # shellcheck disable=SC2016 # the fake gh script is written literally; its variables expand when it runs
+  printf '#!/bin/sh\ncase "$1 $2" in "run list") echo 11 ;; "run view") echo "${FAKE_GH_JOB:-success/completed}" ;; esac\n' >"$fakes/gh"
+  chmod +x "$fakes/gh"
+  nogh="$(path_without gh)"
+  printf 'delegate.e2e = ci:xaden\n' >>"$conf"
+  bash -c "cd '$DEMO' && PATH='$fakes:$PATH' env -u CI '$DEMO_TOOLS/check.sh' --report" >"$WORKDIR/delegated.out" 2>&1 || true
+  assert "REQ-184 a delegated check shows the job's result for HEAD" grep -q '^DELEGATED: e2e (CI job xaden: passed)$' "$WORKDIR/delegated.out"
+  # shellcheck disable=SC2016 # the program is single-quoted on purpose: $1 is its argument
+  assert "REQ-184 the report lists it apart, never as passed" bash -c 'grep -q "^Checks delegated:$" "$1" && grep -q "^  delegated: e2e (CI job xaden: passed)$" "$1" && ! grep -q "^  passed: e2e" "$1"' _ "$WORKDIR/delegated.out"
+  assert "REQ-184 a failed job is named" bash -c "cd '$DEMO' && PATH='$fakes:$PATH' FAKE_GH_JOB=failure/completed env -u CI '$DEMO_TOOLS/check.sh' 2>&1 | grep -q 'DELEGATED: e2e (CI job xaden: failed)'"
+  assert "REQ-184 a running job is pending" bash -c "cd '$DEMO' && PATH='$fakes:$PATH' FAKE_GH_JOB=/in_progress env -u CI '$DEMO_TOOLS/check.sh' 2>&1 | grep -q 'DELEGATED: e2e (CI job xaden: pending)'"
+  assert "REQ-184 without gh the state is not verified" bash -c "cd '$DEMO' && PATH='$nogh' env -u CI '$DEMO_TOOLS/check.sh' 2>&1 | grep -q 'DELEGATED: e2e (CI job xaden: not verified (gh not available))'"
+  assert "REQ-184 in CI the job runs alongside" bash -c "cd '$DEMO' && CI=true '$DEMO_TOOLS/check.sh' 2>&1 | grep -q 'DELEGATED: e2e (CI job xaden: runs in this CI)'"
+  edit_file "$conf" 's/^delegate.e2e = ci:xaden$/delegate.e2e = ci:nosuch/'
+  assert_fails_with "REQ-184 a missing CI job fails the strict run" "no workflow under .github/workflows or .forgejo/workflows has" \
+    bash -c "cd '$DEMO' && PATH='$nogh' env -u CI '$DEMO_TOOLS/check.sh' --strict"
+  edit_file "$conf" 's/^delegate.e2e = ci:nosuch$/delegate.e2e = docker:run/'
+  assert_fails_with "REQ-184 another form is refused" "must be ci:<job-id>" bash -c "cd '$DEMO' && PATH='$nogh' '$DEMO_TOOLS/check.sh'"
+  edit_file "$conf" '/^delegate.e2e = /d'
+}
+
 # REQ-014: checkers get exactly the matching tracked files, chosen in one pass over the list.
 test_file_selection() {
   local repo="$WORKDIR/selection"
@@ -550,6 +607,8 @@ test_quiet_output
 test_generated_project
 test_commit_bypasses
 test_missing_tools
+test_completion_report
+test_delegated_checks
 test_file_selection
 test_staged_checks
 test_staged_snapshot
