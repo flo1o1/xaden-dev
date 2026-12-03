@@ -26,6 +26,12 @@ test_clean_code_guidance() {
     bash -c "grep -q 'CC-06.* Document public APIs' '$TPL/AGENTS.md' && grep -q '^- Document public' '$TPL/docs/clean-code.md'"
   assert "CC-05 accepts result and option types" grep -q 'exceptions, result or option types' "$TPL/AGENTS.md"
   assert "CC-09 forbids unrelated refactoring" grep -q 'No unrelated refactoring' "$TPL/AGENTS.md"
+  # REQ-179 deterministic tests first; a model's judgement only with a written reason
+  assert "REQ-179 the rules put deterministic tests first" grep -q 'Deterministic first: script, same result on same input, exit code' "$TPL/AGENTS.md"
+  assert "REQ-179 the rules make a model's judgement an exception with its reason" grep -q "model judging .* exception, reason written next to the check" "$TPL/AGENTS.md"
+  assert "REQ-179 the requirements rules explain it" grep -q 'Deterministic first' "$TPL/docs/rules/requirements.md"
+  # shellcheck disable=SC2016 # the program is single-quoted on purpose: $1 is its argument
+  assert "REQ-179 the feature and bugfix prompts name it" bash -c 'grep -q "deterministic" "$1/prompts/feature.md" && grep -q "deterministic" "$1/prompts/bugfix.md"' _ "$TPL"
   # REQ-041 design, test and refactoring practices
   local practice
   for practice in 'Composition root' 'does work (an algorithm) or coordinates' 'polymorphic objects' \

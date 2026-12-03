@@ -78,7 +78,7 @@ hold_pin() {
   local where=$1 cli=$2 release=$3 integrity=$4 commit=$5 found
   # the pin is read from a file a pull request can edit: an npm alias or a URL is not a version (REQ-159)
   is_semver "$cli" || die "$where: aidd-cli in xaden/xaden.conf must be a version like 5.5.0 (got: ${cli:-nothing}), so the framework's CLI does not run"
-  printf '%s' "$release" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || die "$where: aidd-release in xaden/xaden.conf must look like v5.12.0 (got: ${release:-nothing}), so the framework's CLI does not run"
+  grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' <<<"$release" || die "$where: aidd-release in xaden/xaden.conf must look like v5.12.0 (got: ${release:-nothing}), so the framework's CLI does not run"
   if [ -z "$integrity" ] || [ -z "$commit" ]; then
     die "$where: the pin of CLI $cli, release $release has no aidd-integrity or no aidd-commit in xaden/xaden.conf (it was recorded before REQ-153), so the framework's CLI does not run; move the pin once to record them: xaden aidd pin $cli $release"
   fi
@@ -97,10 +97,10 @@ hold_pin() {
 read_pin() {
   local cli=$1 release=$2
   PIN_INTEGRITY="$(aidd_integrity "$cli")"
-  printf '%s' "$PIN_INTEGRITY" | grep -q '^sha512-' ||
+  grep -q '^sha512-' <<<"$PIN_INTEGRITY" ||
     die "xaden aidd pin: npm answered no sha512 integrity for @ai-driven-dev/cli@$cli, so the pin does not move"
   PIN_COMMIT="$(aidd_tag_commit "$release")"
-  printf '%s' "$PIN_COMMIT" | grep -Eq '^[0-9a-f]{40,64}$' ||
+  grep -Eq '^[0-9a-f]{40,64}$' <<<"$PIN_COMMIT" ||
     die "xaden aidd pin: the release tag $release points at no commit (got: ${PIN_COMMIT:-nothing}), so the pin does not move"
 }
 
@@ -216,7 +216,7 @@ enable_main() {
   # has to take a release tag. Both checks and running the CLI's --help run the framework's CLI
   # (npx downloads it), so they wait for the yes above (REQ-128).
   hold_pin "xaden aidd enable" "$cli" "$release" "$AIDD_DEFAULT_INTEGRITY" "$AIDD_DEFAULT_COMMIT"
-  aidd_run "$cli" setup --help 2>/dev/null | grep -q -- '--release' ||
+  grep -q -- '--release' < <(aidd_run "$cli" setup --help 2>/dev/null) ||
     die "the framework's CLI $cli cannot be held to release $release (its setup has no --release option); nothing was installed"
   before="$(changed_files "$root")"
   (cd "$root" && aidd_run "$cli" setup --source remote --ai "$tools" --plugins recommended --release "$release" --yes) ||
@@ -279,7 +279,7 @@ pin_main() {
   conf="$root/xaden/xaden.conf"
   enabled "$root" || die "the AIDD framework is not enabled; start with: xaden aidd enable"
   is_semver "$cli" || die "usage: xaden aidd pin <cli-version> <release>   (for example: 5.5.0 v5.12.0)"
-  printf '%s' "$release" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || die "the release must look like v5.12.0 (got: ${release:-nothing})"
+  grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' <<<"$release" || die "the release must look like v5.12.0 (got: ${release:-nothing})"
   old_cli="$(conf_get "$conf" aidd-cli)"
   old_release="$(conf_get "$conf" aidd-release)"
   [ "$cli" != "$old_cli" ] || [ "$release" != "$old_release" ] || { ok "the project is pinned to CLI $cli, release $release already"; return 0; }
@@ -292,7 +292,7 @@ pin_main() {
   # the new pin records what npm and GitHub answered when it moved; a reviewer reads both in the
   # pull request, and every later run has to get the same answers again (hold_pin, REQ-153).
   read_pin "$cli" "$release"
-  aidd_run "$cli" setup --help 2>/dev/null | grep -q -- '--release' || die "the framework's CLI $cli cannot be held to a release (its setup has no --release option); nothing was changed"
+  grep -q -- '--release' < <(aidd_run "$cli" setup --help 2>/dev/null) || die "the framework's CLI $cli cannot be held to a release (its setup has no --release option); nothing was changed"
   git -C "$root" worktree add -q -b "$branch" "$worktree" "$base"
   (cd "$worktree" && aidd_run "$cli" setup --source remote --ai "$(conf_get "$conf" aidd-assistants)" --plugins recommended --release "$release" --yes) ||
     die "the framework's installer failed in $worktree; remove it with: git worktree remove --force $worktree"
