@@ -17,7 +17,7 @@ xaden project release minor
 
 If the project has a `changelog.d/` folder (see [Build features](build-features.md)), the release puts every fragment and the bullets already under `Unreleased` into the new version exactly once and deletes only the fragments it used; `changelog.d/README.md` stays. A malformed fragment stops the release before any file changes. Without the folder the release works as before.
 
-It refuses to continue while a check fails, a required tool is missing, or a requirement, `SECURITY.md` or `xaden/threat-model.md` still contains an unfilled `TODO` marker. A failed step restores the files, so a failed release leaves nothing half-done.
+It refuses to continue while a check fails, a required tool is missing, a requirement, `SECURITY.md` or `xaden/threat-model.md` still contains an unfilled `TODO` marker, or the security reviews folder holds no report of the version about to be released. The report's file name carries the version, for example `2026-12-03-pre-release-0.9.3.md` (`0.9.30` does not count). A pre-release needs its own report like any release. The check cannot be switched off; the report may be short. A failed step restores the files, so a failed release leaves nothing half-done.
 
 Push when you want:
 
@@ -27,7 +27,7 @@ git push --follow-tags
 
 - `git push --follow-tags`: sends the release commit and its tag. Pushing sends code out, so it is your decision.
 
-In Claude Code, type `/xaden-release` for the checklist the assistant follows, including the security review before every release. In any
+In Claude Code, type `/xaden-release` for the checklist the assistant follows, including the security review before every release. Save its report in the security reviews folder before you run the release. In any
 other assistant, tell it to run `xaden prompt release`.
 
 ## Next
