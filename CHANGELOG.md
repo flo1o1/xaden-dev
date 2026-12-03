@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Changed
+- The workflows `xaden project adopt` generates (`.github/workflows/xaden.yml` and `xaden-settings.yml`) cancel the older run of a pull request when a newer push or label event arrives; a push to the default branch is never cancelled. Projects that adopted earlier get the change from `xaden project pin` (REQ-177, issue 142).
+
 ## [0.9.2] - 2026-12-03
 
 ### Changed

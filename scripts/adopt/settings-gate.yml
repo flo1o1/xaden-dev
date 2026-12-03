@@ -14,6 +14,11 @@ permissions:
   issues: read
   pull-requests: read
 
+# REQ-177: a newer event of a pull request cancels its older run; the newer run reads the current timeline (REQ-160).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 jobs:
   settings:
     runs-on: ubuntu-latest

@@ -3,7 +3,7 @@ id: REQ-177
 type: job
 epic: project-setup
 priority: should
-status: approved
+status: done
 updated: 2026-12-03
 paths: scripts/adopt/ci.yml, scripts/adopt/settings-gate.yml
 ---

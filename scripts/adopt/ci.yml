@@ -11,6 +11,11 @@ on:
 permissions:
   contents: read
 
+# REQ-177: a newer event of a pull request cancels its older run; a push to the default branch has its own group (the commit).
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'pull_request_target' }}
+
 env:
   XADEN_VERSION: "@VERSION@"
   XADEN_CHECKSUM: "@CHECKSUM@"
