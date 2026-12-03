@@ -29,6 +29,10 @@ Moved from `AGENTS.md` (REQ-126), rule IDs and wording unchanged. `AGENTS.md` sa
 ## 4. Tests
 
 - Follow CC-08. Test first when feasible.
+- Deterministic first: a test or check is a script that gives the same result on the same input and
+  fails with an exit code. A model that reads logs, states or output and judges them can misjudge
+  them (a CI watcher took an empty check list for "finished" while no workflow had started), so use
+  one only as an exception and write the reason in a comment next to the check.
 - Every requirement has acceptance criteria; they become tests.
 - Tests cite the requirement they verify (`# REQ-nnn` or in the test name). A requirement may only
   be set to `done` when a test references it; `scripts/check-traceability.sh` enforces this and

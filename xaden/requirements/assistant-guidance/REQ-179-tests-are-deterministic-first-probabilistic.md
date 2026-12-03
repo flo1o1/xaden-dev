@@ -3,7 +3,7 @@ id: REQ-179
 type: quality
 epic: assistant-guidance
 priority: should
-status: approved
+status: done
 updated: 2026-12-03
 paths: template/AGENTS.md, template/docs/rules/requirements.md, template/prompts/feature.md, template/prompts/bugfix.md
 ---
