@@ -92,7 +92,7 @@ Inside a project that adopted Xaden:
   pin [--check] [version]
                      move the project to another Xaden version on a branch for a pull request
   rules              regenerate xaden/RULES.md from the pinned version
-  add-preset <python|node>
+  add-preset <python|node> [--only <tool,...>]
                      add Xaden's preset for a stack and map its checks
   setup              activate git hooks, report missing tools
   release <part> [--pre <id>]
@@ -334,7 +334,7 @@ choose_prompt_assistant() {
   fi
   ask_text "Run it in which assistant ($(printf '%s' "$candidates" | tr '\n' ' ')or skip)?" "$(printf '%s' "$candidates" | head -n 1)" || return 1
   [ "$ASK_TEXT_ANSWER" != skip ] || return 1
-  printf '%s\n' "$candidates" | grep -qx -- "$ASK_TEXT_ANSWER" || die "'$ASK_TEXT_ANSWER' is not one of: $(printf '%s' "$candidates" | tr '\n' ' ')"
+  grep -qx -- "$ASK_TEXT_ANSWER" <<<"$candidates" || die "'$ASK_TEXT_ANSWER' is not one of: $(printf '%s' "$candidates" | tr '\n' ' ')"
   PROMPT_ASSISTANT=$ASK_TEXT_ANSWER
 }
 
@@ -397,19 +397,25 @@ adopted_project_command() {
       ok "xaden/RULES.md regenerated from Xaden $(running_version); review the diff and commit it" ;;
     ignore-list) ignore_list_main "$root" ;;
     aidd) "$SCAFFOLD_ROOT/scripts/aidd.sh" "$root" "$@" ;;
-    add-preset) preset_main "$root" "${1:-}" ;;
+    add-preset) preset_main "$root" "$@" ;;
   esac
 }
 
-# preset_main <root> <stack>: Xaden's preset for a stack in an adopted project: the configuration
-# files at the root (never overwriting yours) and the check commands in xaden/xaden.conf.
+# preset_main <root> <stack> [--only <tool,...>]: Xaden's preset for a stack in an adopted project:
+# the configuration files at the root (never overwriting yours, never next to a tool's existing
+# configuration) and the check commands in xaden/xaden.conf (REQ-181).
 preset_main() {
-  local root=$1 stack=$2
-  case "$stack" in python | node) ;; *) die "usage: xaden project add-preset <python|node>" ;; esac
+  local root=$1 stack=${2:-} usage="usage: xaden project add-preset <python|node> [--only <tool,...>]"
+  case "$stack" in python | node) ;; *) die "$usage" ;; esac
   # shellcheck source=SCRIPTDIR/adopt-scan.sh
   source "$SCAFFOLD_ROOT/scripts/adopt-scan.sh"
   # shellcheck source=SCRIPTDIR/adopt-lib.sh
   source "$SCAFFOLD_ROOT/scripts/adopt-lib.sh"
+  case "${3:-}" in
+    "") ;;
+    --only) [[ "${4:-}" =~ ^[a-z-]+(,[a-z-]+)*$ ]] || die "$usage"; PRESET_ONLY=$4; check_preset_only "$stack" ;;
+    *) die "$usage" ;;
+  esac
   SCAN_GAPS="test lint typecheck audit"
   [ "$stack" != python ] || SCAN_GAPS="$SCAN_GAPS security"
   apply_preset "$root" "$stack"

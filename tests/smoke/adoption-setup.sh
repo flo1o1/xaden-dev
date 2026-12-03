@@ -548,6 +548,28 @@ test_new_project_layout() {
   assert "xaden project add-preset maps the checks" grep -q '^check.lint = npx eslint \.$' "$project/xaden/xaden.conf"
   assert "xaden project add-preset prints the install command" grep -q 'npm install --save-dev --save-exact eslint@' "$XOUT"
 
+  # REQ-181 a tool configured elsewhere keeps its configuration; --only takes part of a preset
+  local configured="$WORKDIR/repos/ruff-in-pyproject"
+  make_repo "$configured" bare-python
+  printf '\n[tool.ruff]\nline-length = 100\n' >>"$configured/pyproject.toml"
+  git -C "$configured" commit -q -am "build: ruff settings"
+  x_in "$configured" project adopt --yes --skip-ci
+  x_in "$configured-adopt-xaden" project add-preset python
+  assert "REQ-181 no ruff.toml is written next to [tool.ruff]" test ! -e "$configured-adopt-xaden/ruff.toml"
+  assert "REQ-181 the existing configuration is named" grep -q 'ruff is configured in pyproject.toml (\[tool.ruff\]) already' "$XOUT"
+  assert "REQ-181 the other preset files are written" test -f "$configured-adopt-xaden/mypy.ini"
+  assert "REQ-181 the summary lists written, skipped and mapped" bash -c 'grep -q "written: mypy.ini" "$1" && grep -q "skipped: ruff.toml (ruff is configured in pyproject.toml" "$1" && grep -q "mapped: check.typecheck = mypy ." "$1"' _ "$XOUT"
+  assert "REQ-181 the configured tool's check is mapped" grep -q '^check.lint = ruff check \.$' "$configured-adopt-xaden/xaden/xaden.conf"
+  local only="$WORKDIR/repos/preset-only"
+  make_repo "$only" bare-python
+  x_in "$only" project adopt --yes --skip-ci
+  x_in "$only-adopt-xaden" project add-preset python --only ruff,nothing
+  assert "REQ-181 an unknown tool stops with the valid ones" bash -c 'test "$1" -ne 0 && grep -q "valid: ruff,mypy,pytest,pip-audit,bandit" "$2"' _ "$XRC" "$XOUT"
+  x_in "$only-adopt-xaden" project add-preset python --only ruff,pytest
+  assert "REQ-181 --only writes the named tool's file" test -f "$only-adopt-xaden/ruff.toml"
+  assert "REQ-181 --only leaves the other tools' files out" test ! -e "$only-adopt-xaden/mypy.ini"
+  assert "REQ-181 --only maps only the named tools" bash -c 'grep -q "^check.test = pytest -q$" "$1" && ! grep -q "^check.typecheck" "$1" && ! grep -q "^check.audit" "$1"' _ "$only-adopt-xaden/xaden/xaden.conf"
+
   # release works without guides
   if need_tool gitleaks "release in an adopted project"; then
     local rel="$base/rel"
