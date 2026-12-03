@@ -76,10 +76,10 @@ check_findings_status_config() {
     name="${key#findings-status.}"
     value="$(conf_get "$conf" "$key")"
     [ "$name" != "test" ] || die "xaden.conf: $key is not allowed; failing assertions are never baselined"
-    if [ -z "$(conf_get "$conf" "check.$name")" ] && ! printf ' shellcheck semgrep actionlint zizmor ' | grep -q " $name "; then
+    if [ -z "$(conf_get "$conf" "check.$name")" ] && ! grep -q " $name " <<<' shellcheck semgrep actionlint zizmor '; then
       die "xaden.conf: $key names no check (check.$name is not mapped)"
     fi
-    printf '%s' "$value" | grep -Eq '^[0-9]{1,3}(,[0-9]{1,3})*$' || die "xaden.conf: $key = '$value' is not a comma separated list of exit statuses from 1 to 255"
+    grep -Eq '^[0-9]{1,3}(,[0-9]{1,3})*$' <<<"$value" || die "xaden.conf: $key = '$value' is not a comma separated list of exit statuses from 1 to 255"
     for status in ${value//,/ }; do
       if [ $((10#$status)) -lt 1 ] || [ $((10#$status)) -gt 255 ]; then die "xaden.conf: $key lists $status; exit statuses run from 1 to 255"; fi
     done
@@ -140,8 +140,8 @@ check_mapped_commands() {
   check_findings_status_config
   while IFS= read -r key; do
     name="${key#check.}"
-    printf '%s' "$name" | grep -Eq '^[a-z][a-z0-9-]*$' || die "xaden.conf: invalid check name '$name'"
-    if [ "$MODE" = "staged" ] && ! printf ',%s,' "$hooked" | grep -q ",$name,"; then continue; fi
+    grep -Eq '^[a-z][a-z0-9-]*$' <<<"$name" || die "xaden.conf: invalid check name '$name'"
+    if [ "$MODE" = "staged" ] && ! grep -q ",$name," <<<",$hooked,"; then continue; fi
     command_line="$(conf_get "$conf" "$key")"
     binary="${command_line%% *}"
     network_note=""
@@ -186,7 +186,7 @@ report_not_covered() {
   while read -r kind tool; do
     [ -n "$kind" ] || continue
     [ -z "$(conf_get "$conf" "check.$kind")" ] || continue
-    if printf ',%s,' "$(conf_get "$conf" expect)" | grep -q ",$kind,"; then continue; fi
+    if grep -q ",$kind," <<<",$(conf_get "$conf" expect),"; then continue; fi
     printf 'NOT COVERED: %s; Xaden knows it for this stack. Map it with check.%s in xaden/xaden.conf (see "What Xaden checks")\n' "$tool" "$kind"
     printed=1
   done < <(known_extra_checks)
