@@ -553,6 +553,10 @@ test_new_project_layout() {
     local rel="$base/rel"
     x_in "$base" project create rel
     x_in "$rel" project release minor
+    assert "REQ-176 a release is blocked without a security review of its version" grep -q 'no security review of 0.1.0' "$XOUT"
+    printf '# Security review of 0.1.0\n' >"$rel/xaden/security-reviews/2026-01-01-pre-release-0.1.0.md"
+    git -C "$rel" add -A && git -C "$rel" -c core.hooksPath=/dev/null commit -q -m "docs: security review"
+    x_in "$rel" project release minor
     assert "a release is blocked while the security documents have TODO markers" test "$XRC" -ne 0
     assert "the unfilled documents are named" grep -q 'unfilled TODO marker' "$XOUT"
     sed -i.bak 's/<!-- TODO/<!-- done/' "$rel/SECURITY.md" "$rel/xaden/threat-model.md" && rm -f "$rel/SECURITY.md.bak" "$rel/xaden/threat-model.md.bak"
