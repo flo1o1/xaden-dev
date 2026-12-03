@@ -49,8 +49,8 @@ jobs:
           # the pin of the base branch (this checkout is the base branch), validated before it is used
           XADEN_VERSION="$(sed -n 's/^[[:space:]]*version[[:space:]]*=[[:space:]]*//p' xaden/xaden.conf | head -n 1 | tr -d '[:space:]')"
           XADEN_CHECKSUM="$(sed -n 's/^[[:space:]]*checksum[[:space:]]*=[[:space:]]*//p' xaden/xaden.conf | head -n 1 | tr -d '[:space:]')"
-          printf '%s' "$XADEN_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "ERROR: xaden/xaden.conf of the base branch has no valid version" >&2; exit 1; }
-          printf '%s' "$XADEN_CHECKSUM" | grep -Eq '^(mode1:)?[0-9a-f]{64}$' || { echo "ERROR: xaden/xaden.conf of the base branch has no valid checksum" >&2; exit 1; }
+          grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' <<<"$XADEN_VERSION" || { echo "ERROR: xaden/xaden.conf of the base branch has no valid version" >&2; exit 1; }
+          grep -Eq '^(mode1:)?[0-9a-f]{64}$' <<<"$XADEN_CHECKSUM" || { echo "ERROR: xaden/xaden.conf of the base branch has no valid checksum" >&2; exit 1; }
           curl -fsSL "https://github.com/flo1o1/xaden-dev/archive/refs/tags/v${XADEN_VERSION}.tar.gz" | tar -xz -C "$RUNNER_TEMP"
           tree="$RUNNER_TEMP/xaden-dev-${XADEN_VERSION}"
           cd "$tree"
