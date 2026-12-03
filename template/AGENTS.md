@@ -46,7 +46,7 @@ Before writing test, read `docs/rules/requirements.md`. Follow CC-08; cite `REQ-
 - Linter and type-checker configuration only gets stricter on your own. Loosening a rule, raising a threshold, or adding an ignore or suppression is an **Approval point**.
 
 - Before changing linter settings, mode, baselines or presets, read `docs/rules/checks.md`.
-- End every task with `COMPLETION REPORT` (Checks run, Checks skipped, Unresolved findings, Acceptance evidence; format in `docs/rules/checks.md`). Check not run = skipped, never passed.
+- End every task with `COMPLETION REPORT` (Checks run, Checks skipped, Unresolved findings, Acceptance evidence; format in `docs/rules/checks.md`). Paste the checks from `scripts/check.sh --report`. Check not run = skipped, never passed.
 
 ## 6. Security (mandatory)
 
