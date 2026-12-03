@@ -38,6 +38,7 @@ main() {
   current="$(tr -d '[:space:]' <VERSION)"
   next="$(bump_version "$current" "$part" "$pre_id")"
   ensure_tag_absent "v$next" # all validation happens before the first change (REQ-024)
+  require_security_review "$REVIEWS_DIR" "$next"
   fragments="$(changelog_fragments .)"
   while IFS= read -r fragment; do
     [ -z "$fragment" ] || release_files+=("$fragment")
