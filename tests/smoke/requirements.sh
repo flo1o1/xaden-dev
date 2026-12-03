@@ -212,6 +212,27 @@ test_req_new_across_branches() {
   assert "REQ-169 req.sh new still works when the remote is unreachable and says so" bash -c "printf '%s' '$out' | grep -q 'could not check the remote' && printf '%s' '$out' | grep -q 'REQ-00[0-9]-void-a-payment.md'"
 }
 
+# REQ-175 req.sh new also counts other worktrees (uncommitted drafts) and local branches
+test_req_new_across_worktrees() {
+  local req="$SCAFFOLD_ROOT/template/scripts/req.sh" main side out
+  demo_variant worktree-main 's/x/x/' >/dev/null
+  main="$WORKDIR/variants/worktree-main"
+  side="$WORKDIR/req175-side"
+  git -C "$main" init -q
+  git -C "$main" add -A && git -C "$main" commit -q -m base
+  git -C "$main" worktree add -q -b feat/side "$side"
+  PROJECT_ROOT="$side" "$req" new billing job 'Export invoices' >/dev/null
+  out="$(PROJECT_ROOT="$main" "$req" new billing job 'Refund a payment' 2>&1)"
+  assert "REQ-175 req.sh new skips a number an uncommitted draft in another worktree uses" bash -c "printf '%s' '$out' | grep -q 'REQ-003-refund-a-payment.md'"
+  assert "REQ-175 req.sh new names the worktree that holds the higher number" bash -c "printf '%s' '$out' | grep -q 'worktree .*req175-side already holds REQ-002'"
+  # the draft is committed and its worktree is gone: the local branch still counts, the missing path is skipped
+  git -C "$main" checkout -q -- . && git -C "$main" clean -fdq
+  git -C "$side" add -A && git -C "$side" commit -q -m draft
+  rm -rf "$side"
+  out="$(PROJECT_ROOT="$main" "$req" new billing job 'Void a payment' 2>&1)"
+  assert "REQ-175 req.sh new counts a local branch and skips a worktree path that is gone" bash -c "printf '%s' '$out' | grep -q 'REQ-003-void-a-payment.md' && printf '%s' '$out' | grep -q 'branch feat/side already holds REQ-002'"
+}
+
 # REQ-172 generated indexes stay local; the requirement files are the mergeable source of truth.
 test_local_requirement_indexes() {
   local root="$WORKDIR/req172-project" fresh="$WORKDIR/req172-clone" legacy="$WORKDIR/variants/req172-legacy"
@@ -314,5 +335,6 @@ test_traceability
 test_context_budget_index
 test_scoped_lookup
 test_req_new_across_branches
+test_req_new_across_worktrees
 assert "REQ-025 requirement tests preserve the shared Git author identity" git -C "$DEMO" var GIT_AUTHOR_IDENT
 assert "REQ-025 requirement tests preserve the shared Git committer identity" git -C "$DEMO" var GIT_COMMITTER_IDENT
