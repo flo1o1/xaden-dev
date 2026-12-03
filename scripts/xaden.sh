@@ -334,7 +334,7 @@ choose_prompt_assistant() {
   fi
   ask_text "Run it in which assistant ($(printf '%s' "$candidates" | tr '\n' ' ')or skip)?" "$(printf '%s' "$candidates" | head -n 1)" || return 1
   [ "$ASK_TEXT_ANSWER" != skip ] || return 1
-  printf '%s\n' "$candidates" | grep -qx -- "$ASK_TEXT_ANSWER" || die "'$ASK_TEXT_ANSWER' is not one of: $(printf '%s' "$candidates" | tr '\n' ' ')"
+  grep -qx -- "$ASK_TEXT_ANSWER" <<<"$candidates" || die "'$ASK_TEXT_ANSWER' is not one of: $(printf '%s' "$candidates" | tr '\n' ' ')"
   PROMPT_ASSISTANT=$ASK_TEXT_ANSWER
 }
 

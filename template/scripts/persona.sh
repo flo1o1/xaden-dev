@@ -31,7 +31,7 @@ new_persona() {
   [ -n "$name" ] || die "usage: scripts/persona.sh new \"<name>\""
   # Validated so it is safe as a sed replacement and a YAML value: one line, no / \ & or :.
   if [ "${#name}" -gt "$NAME_LENGTH" ] || [ "$(printf '%s\n' "$name" | wc -l)" -ne 1 ] \
-    || printf '%s' "$name" | grep -q '[/\\&:]'; then
+    || grep -q '[/\\&:]' <<<"$name"; then
     die "name must be one line of at most $NAME_LENGTH characters without / \\ & or :"
   fi
   slug="$(slugify "$name")"
