@@ -4,9 +4,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
-### Added
-- The rules (`AGENTS.md` §4, `docs/rules/requirements.md`) and the feature and bugfix prompts say that tests and checks are deterministic first: a script with the same result on the same input and an exit code; a model that judges logs, states or output is an exception whose reason is written next to the check (REQ-179, issue 143).
-
 ## [0.9.2] - 2026-12-03
 
 ### Changed
