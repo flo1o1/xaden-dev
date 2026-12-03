@@ -130,6 +130,12 @@ new_requirement() {
   else
     warn "could not check the remote for requirement numbers on other branches; numbering from this working tree only"
   fi
+  # REQ-175: nor is one that a local branch or another worktree uses, pushed or not
+  while read -r number branch; do
+    [ -n "$branch" ] || continue
+    [ "$number" -le "$elsewhere" ] || elsewhere=$number
+    if [ "$number" -gt "$local_highest" ]; then printf '%s already holds REQ-%03d\n' "$branch" "$number" >&2; fi
+  done <<<"$(local_requirement_numbers "$ROOT" "${DIR#"$ROOT"/}")"
   id="$(next_requirement_id "$DIR" "$elsewhere")"
   path="$DIR/$epic/$id-$(slugify "$title").md"
   write_requirement "$path" "$id" "$type" "$epic" "should" "draft" "$(date +%Y-%m-%d)" \

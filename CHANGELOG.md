@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+### Changed
+- `xaden req new` also counts the requirement numbers in the other worktrees of the repository (uncommitted drafts included) and in local branches, and names the one that holds the higher number (REQ-175, issue 155).
+
 ## [0.9.1] - 2026-11-14
 
 ### Added

@@ -165,6 +165,21 @@ remote_requirement_numbers() {
   done
 }
 
+# local_requirement_numbers <root> <requirements-path>: "<number> <where>" for every worktree of this repository (files on
+# disk, so uncommitted drafts count) and every local branch that holds requirements (REQ-175). A worktree path that is gone is skipped.
+local_requirement_numbers() {
+  local root=$1 requirements_path=$2 path ref
+  git -C "$root" worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p' | while read -r path; do
+    [ -d "$path/$requirements_path" ] || continue
+    find "$path/$requirements_path" -name 'REQ-*.md' 2>/dev/null \
+      | sed -n 's|.*/REQ-0*\([0-9][0-9]*\)-[^/]*$|\1|p' | sort -n | tail -n 1 | sed "s|\$| worktree $path|"
+  done
+  git -C "$root" for-each-ref --format='%(refname:short)' refs/heads | while read -r ref; do
+    git -C "$root" ls-tree -r --name-only "$ref" -- "$requirements_path" \
+      | sed -n 's|.*/REQ-0*\([0-9][0-9]*\)-.*|\1|p' | sort -n | tail -n 1 | sed "s|\$| branch $ref|"
+  done
+}
+
 # next_requirement_id <requirements-dir> [highest-elsewhere]: the next free REQ-nnn (global across epics), above the folder
 # and above the highest number other branches use.
 next_requirement_id() {
