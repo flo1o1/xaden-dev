@@ -322,6 +322,8 @@ test_personas() {
   assert_fails "nothing is written through the link" test -e "$WORKDIR/outside-persona"
   rm "$copy/xaden/personas/mallory.md"
   assert "AGENTS.md checks solutions against personas" grep -q 'against each one; name the persona it fails' "$(rules_text "$TPL")"
+  # REQ-182 prompts follow docs/rules/git.md and never require a worktree themselves
+  assert "REQ-182 no prompt requires a worktree" bash -c '! grep -nE "sparse worktree|branch and worktree|the change.s worktree" "$1"/prompts/*.md' _ "$TPL"
   for name in kickoff feature code-review; do
     assert "$name prompt uses the personas" grep -q 'xaden/personas\|docs/personas\|\[\[persona\]\]' "$TPL/prompts/$name.md"
   done

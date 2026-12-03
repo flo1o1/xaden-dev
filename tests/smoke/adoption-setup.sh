@@ -419,9 +419,30 @@ test_reuse_of_existing_tooling() {
   make_repo "$plain" bare-python
   x_in "$plain" project adopt --yes --skip-ci
   assert "without the option no worktrees folder is added" test ! -e "$plain-adopt-xaden/worktrees"
+  assert "REQ-182 --yes keeps the worktrees workflow" grep -qx 'workflow = worktrees' "$plain-adopt-xaden/xaden/xaden.conf"
   git -C "$plain" worktree remove --force "$plain-adopt-xaden" && git -C "$plain" branch -D chore/adopt-xaden >/dev/null
-  x_in "$plain" project adopt --yes --skip-ci --worktrees
+  # REQ-182 branches: one branch at a time in this checkout; the rules never ask for a worktree
+  x_in "$plain" project adopt --yes --skip-ci --workflow branches
   worktree="$plain-adopt-xaden"
+  assert "REQ-182 --workflow branches is written to xaden.conf" grep -qx 'workflow = branches' "$worktree/xaden/xaden.conf"
+  assert "REQ-182 branches adds no worktrees folder" test ! -e "$worktree/worktrees"
+  x_in "$worktree" doc rules-git
+  assert "REQ-182 the git rules of branches start a change with git switch" grep -qF 'git switch -c <type>/req-nnn-<slug> main' "$XOUT"
+  assert "REQ-182 the git rules of branches name the cost and the clean tree" bash -c 'grep -q "One change at a time" "$1" && grep -q "git status. must be clean" "$1"' _ "$XOUT"
+  assert "REQ-182 the git rules of branches never create a worktree" bash -c '! grep -q "git worktree add" "$1" && ! grep -q "<!-- " "$1"' _ "$XOUT"
+  assert "REQ-182 never on main, pull request and Refs stay the same" bash -c 'grep -q "Never commit on .main. or .master." "$1" && grep -q "open a pull request" "$1" && grep -q "Refs:" "$1"' _ "$XOUT"
+  x_in "$worktree" check
+  assert "REQ-182 RULES.md of branches is current" bash -c '! grep -q "RULES.md does not match" "$1"' _ "$XOUT"
+  sed -i.bak 's/^workflow = .*/workflow = sideways/' "$worktree/xaden/xaden.conf" && rm -f "$worktree/xaden/xaden.conf.bak"
+  x_in "$worktree" check
+  assert "REQ-182 an unknown workflow fails the check and names the valid ones" bash -c 'test "$1" -ne 0 && grep -q "workflow must be one of: worktrees branches" "$2"' _ "$XRC" "$XOUT"
+  git -C "$plain" worktree remove --force "$worktree" && git -C "$plain" branch -D chore/adopt-xaden >/dev/null
+  x_in "$plain" project adopt --yes --skip-ci --worktrees
+  assert "REQ-182 the old --worktrees option is gone" test "$XRC" -ne 0
+  x_in "$plain" project adopt --yes --skip-ci --workflow worktrees
+  worktree="$plain-adopt-xaden"
+  x_in "$worktree" doc rules-git
+  assert "REQ-182 the git rules of worktrees still start a worktree" bash -c 'grep -q "git worktree add" "$1" && ! grep -q "git switch -c" "$1" && ! grep -q "<!-- " "$1"' _ "$XOUT"
   assert "the worktrees folder is its own commit" bash -c 'git -C "$1" log --format=%s main..HEAD | grep -q "worktrees/"' _ "$worktree"
   assert "the folder ignores its contents" bash -c 'mkdir -p "$1/worktrees/x" && : >"$1/worktrees/x/f" && git -C "$1" check-ignore -q worktrees/x/f' _ "$worktree"
   assert "the footprint lists the file" grep -qx 'file worktrees/.gitignore' "$worktree/xaden/footprint.txt"

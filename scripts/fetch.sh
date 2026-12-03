@@ -355,7 +355,7 @@ pin_main() {
   git -C "$root" worktree add -q -b "$branch" "$worktree" "$base"
   conf_set "$worktree/xaden/xaden.conf" version "$target"
   conf_set "$worktree/xaden/xaden.conf" checksum "$checksum"
-  (cd "$worktree" && bash -c 'source "$1/template/scripts/lib.sh"; TOOLS_DIR="$1/template"; render_rules' _ "$tools" >xaden/RULES.md)
+  (cd "$worktree" && bash -c 'source "$1/template/scripts/lib.sh"; TOOLS_DIR="$1/template"; render_rules "$(project_workflow .)"' _ "$tools" >xaden/RULES.md)
   # REQ-126 the index of the new version lists only open work and has a full table beside it
   if [ -d "$worktree/xaden/requirements" ] && [ -f "$tools/template/scripts/req.sh" ]; then
     PROJECT_ROOT="$worktree" bash "$tools/template/scripts/req.sh" index >/dev/null || warn "could not regenerate xaden/requirements/INDEX.md; run: xaden req index"

@@ -2,7 +2,7 @@
 title: Build an approved epic
 type: prompt
 status: stable
-version: 1.0.0
+version: 1.0.1
 works-with: [claude-code, chatgpt, local-llm]
 tags: [prompt, development, planning]
 ---
@@ -23,7 +23,7 @@ Each requirement stays a normal change; the loop only saves you from starting ea
 2. **Approval point:** show me the requirements in the order you will build them, each with its size
    (AGENTS.md §9, Size the task). Build in ID order unless a requirement says it needs another first. Make no
    change before my go; the go covers the branches, pushes and pull requests of this list.
-3. For each requirement, as [[feature]] says: own branch and worktree, test first, `scripts/check.sh` green,
+3. For each requirement, as [[feature]] says: own branch as `docs/rules/git.md` says, test first, `scripts/check.sh` green,
    its own commit with `Refs: REQ-nnn`; never two requirements in one commit. Open its pull request.
 4. **Stop** and report, never continue, when a check is red (before a second attempt name which of scope, names,
    tests or context you change, AGENTS.md §9), when the normal flow reaches an approval point I have not given,

@@ -3,7 +3,7 @@ id: REQ-182
 type: job
 epic: assistant-guidance
 priority: should
-status: approved
+status: done
 updated: 2026-12-03
 paths: template/docs/rules/git.md, template/scripts/layout.sh, scripts/adopt.sh, scripts/adopt-lib.sh, template/scripts/check-settings.sh
 ---
