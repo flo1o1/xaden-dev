@@ -22,6 +22,7 @@ ADOPT_ASSISTANTS=""
 ADOPT_CHECKS=""        # newline separated "kind=command" the person named (--check)
 ADOPT_PRESET=""        # stack whose preset the person accepted, or empty
 ADOPT_WORKTREES=0      # 1 when the person wants a worktrees/ folder
+ADOPT_SETTINGS_REVIEW=""  # solo when the person chose it (REQ-178), or empty: team
 ADOPT_CODEOWNER=""     # --codeowner: who reviews the control files (REQ-141), or empty: no candidate
 ADOPT_HOOKS=1          # 0 = --skip-hooks
 ADOPT_CI=1             # 0 = --skip-ci
@@ -146,6 +147,7 @@ hook-checks = lint
 # Without this line Xaden looks at the project (package.json, pyproject.toml) when it checks.
 ${1:+expect = $(printf '%s' "$1" | tr ' ' ',')}
 EOF
+  [ -z "$ADOPT_SETTINGS_REVIEW" ] || printf '# The author may accept their own check-settings changes: a self-review, not a second pair of eyes (REQ-174).\nsettings-review = %s\n' "$ADOPT_SETTINGS_REVIEW"
   [ -z "$ADOPT_UPDATE_CHECK" ] || printf '# Look for a newer Xaden and outdated dependencies: off, or an interval such as 12h, 1d, 7d. It only reports.\nupdate-check = %s\n' "$ADOPT_UPDATE_CHECK"
   [ -z "$SCAN_TEST" ] || printf 'check.test = %s\n' "$SCAN_TEST"
   [ -z "$SCAN_LINT" ] || printf 'check.lint = %s\n' "$SCAN_LINT"
