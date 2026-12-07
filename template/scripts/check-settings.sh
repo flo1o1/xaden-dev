@@ -20,7 +20,7 @@ ROOT="${PROJECT_ROOT:-$(cd "$SCRIPTS/.." && pwd)}"
 source "$SCRIPTS/lib.sh"
 layout_init "$ROOT"
 
-CONTROLLED_KEYS='^(mode|missing-tools|hook-checks|expect|check\.[a-z0-9-]+|findings-status\.[a-z0-9-]+|delegate\.[a-z0-9-]+|require-signature|settings-review|version|checksum|aidd-[a-z]+)[[:space:]]*='
+CONTROLLED_KEYS='^(mode|workflow|missing-tools|hook-checks|expect|check\.[a-z0-9-]+|findings-status\.[a-z0-9-]+|delegate\.[a-z0-9-]+|require-signature|settings-review|version|checksum|aidd-[a-z]+)[[:space:]]*='
 WORKFLOW_PATHS=".github/workflows/xaden.yml .github/workflows/xaden-settings.yml"
 BASELINE_FILE_PATTERN='^[a-z0-9-]+\.txt$' # a name from a pull request reaches the log: only plain names do
 

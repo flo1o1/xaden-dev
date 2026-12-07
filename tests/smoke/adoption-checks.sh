@@ -248,6 +248,9 @@ test_scope_of_changed_files() {
   pull_request "chore: go solo" "printf 'settings-review = solo\\n' >>xaden/xaden.conf"
   trusted_run
   assert "REQ-174 a pull request that sets settings-review is reported and fails" grep -q 'now: settings-review = solo' "$XOUT"
+  pull_request "chore: work in branches" "sed -i.bak 's/^workflow = .*/workflow = branches/' xaden/xaden.conf && rm -f xaden/xaden.conf.bak"
+  trusted_run
+  assert "REQ-182 a pull request that changes the workflow is reported and fails" bash -c 'test "$1" -ne 0 && grep -q "now: workflow = branches" "$2"' _ "$XRC" "$XOUT"
   pull_request "ci: test in CI only" "printf 'delegate.test = ci:xaden\\n' >>xaden/xaden.conf"
   trusted_run
   assert "REQ-184 a pull request that delegates a check is reported and fails" bash -c 'test "$1" -ne 0 && grep -q "now: delegate.test = ci:xaden" "$2"' _ "$XRC" "$XOUT"

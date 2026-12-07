@@ -388,12 +388,12 @@ adopted_project_command() {
       name="${1:-}"
       case "$name" in
         clean-code | security | optional-tools | local-llm) cat "$SCAFFOLD_ROOT/template/docs/$name.md" ;;
-        rules-*) render_rule_topic "${name#rules-}" ;;
+        rules-*) render_rule_topic "${name#rules-}" "$(project_workflow "$root")" ;;
         *) die "usage: xaden doc <clean-code|security|optional-tools|local-llm|rules-<topic>>" ;;
       esac ;;
     rules)
       layout_init "$root"
-      render_rules >"$root/xaden/RULES.md"
+      render_rules "$(project_workflow "$root")" >"$root/xaden/RULES.md"
       ok "xaden/RULES.md regenerated from Xaden $(running_version); review the diff and commit it" ;;
     ignore-list) ignore_list_main "$root" ;;
     aidd) "$SCAFFOLD_ROOT/scripts/aidd.sh" "$root" "$@" ;;

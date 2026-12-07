@@ -26,6 +26,7 @@ Moved from `AGENTS.md` (REQ-126), rule IDs and wording unchanged. `AGENTS.md` sa
 - A change starts with an approved requirement, not with a branch (REQ-082). Draft the requirement
   in the chat and wait for the user's OK; until then create no branch, worktree, commit or file in
   the tree. A rejected draft leaves nothing behind.
+<!-- workflow:worktrees -->
 - After the OK: one branch per change, in its own folder, so parallel changes never touch each other.
   Worktrees live in `worktrees/` at the project root (git-ignored, skipped by the checks).
   Take the next free requirement number `nnn` and start sparse, so a large repository is not checked
@@ -35,12 +36,26 @@ Moved from `AGENTS.md` (REQ-126), rule IDs and wording unchanged. `AGENTS.md` sa
   `git -C worktrees/req-nnn-<slug> checkout`. Create the requirement there with status `approved` and
   commit it first. When implementation starts, run `git sparse-checkout disable` in that folder.
   A change without a requirement (`Refs: none`) skips the draft: `git worktree add worktrees/<slug> -b <type>/<slug> main`.
-- Work, commit and run the checks in that folder. Never commit on `main` or `master`: the pre-commit hook
+<!-- /workflow -->
+<!-- workflow:branches -->
+- After the OK: one branch per change, in this checkout (`workflow = branches` in `xaden/xaden.conf`: the running
+  system sees only this folder). Never create a worktree. One change at a time: a second change waits until the
+  first is pushed. Before you switch branches, `git status` must be clean; commit or stash first. Take the next free
+  requirement number `nnn`: `git switch -c <type>/req-nnn-<slug> main` (`<type>` as in the commit types), create the
+  requirement with status `approved` and commit it first.
+  A change without a requirement (`Refs: none`) skips the draft: `git switch -c <type>/<slug> main`.
+<!-- /workflow -->
+- Work, commit and run the checks on that branch. Never commit on `main` or `master`: the pre-commit hook
   refuses it (`ALLOW_MAIN_COMMIT=1` only when the user tells you to; releases and the first
   commit are allowed automatically).
 - Finish a change with the full `scripts/check.sh`, then push the branch and open a pull request
   (both send code out: **Approval point**). CI runs on the pull request; the user merges.
+<!-- workflow:worktrees -->
   After the merge: `git worktree remove worktrees/<slug>` and `git branch -d <type>/<slug>`.
+<!-- /workflow -->
+<!-- workflow:branches -->
+  After the merge: `git switch main`, `git pull` and `git branch -d <type>/<slug>`.
+<!-- /workflow -->
 - Commit each coherent step. Never force-push, never rewrite published history.
 - Parallel work (REQ-170): once the first commit is testable, push the branch (**Approval point**) and open a
   draft pull request from the first testable commit, so CI and any test environment start early; mark it ready when

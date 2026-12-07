@@ -21,6 +21,7 @@ ADOPT_CONVENTION=""    # --commit-convention: overrides what the scan finds (REQ
 ADOPT_ASSISTANTS=""
 ADOPT_CHECKS=""        # newline separated "kind=command" the person named (--check)
 ADOPT_PRESET=""        # stack whose preset the person accepted, or empty
+ADOPT_WORKFLOW=worktrees  # worktrees or branches (REQ-182)
 PRESET_ONLY=""         # add-preset --only: comma separated tools of the preset, or empty: all (REQ-181)
 ADOPT_WORKTREES=0      # 1 when the person wants a worktrees/ folder
 ADOPT_SETTINGS_REVIEW=""  # solo when the person chose it (REQ-178), or empty: team
@@ -140,6 +141,8 @@ checksum = $(running_checksum)
 $(signature_policy_line)
 # advisory: warn only. changed-files: fail for files the change touches. strict: fail for all.
 mode = $ADOPT_MODE
+# worktrees: one worktree per change under worktrees/. branches: one branch at a time in this checkout.
+workflow = $ADOPT_WORKFLOW
 commit-convention = $SCAN_CONVENTION
 assistants = ${ADOPT_ASSISTANTS:-none}
 # Checks that run in the pre-commit hook; the full run (xaden check, CI) runs all of them.
@@ -197,7 +200,7 @@ apply_core() {
   : >"$dir/xaden/baselines/.gitkeep"
   render_conf "$expect" >"$dir/xaden/xaden.conf"
   readme_text >"$dir/xaden/README.md"
-  render_rules >"$dir/xaden/RULES.md"
+  render_rules "$ADOPT_WORKFLOW" >"$dir/xaden/RULES.md"
   local ignore="$dir/xaden/requirements/.gitignore" index
   [ ! -L "$ignore" ] || die "requirements ignore file must not be a symbolic link: $ignore"
   for index in /INDEX.md /INDEX-full.md; do
