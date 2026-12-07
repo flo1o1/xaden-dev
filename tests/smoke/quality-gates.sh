@@ -419,6 +419,7 @@ test_ci_credentials() {
       test "$(grep -c 'uses: actions/checkout@' "$workflow")" = "$(grep -c 'persist-credentials: false' "$workflow")"
   done
   # REQ-187: the generated workflows run on a Forgejo runner too: no sudo, the token header for the forge they run on
+  # shellcheck disable=SC2016 # the program is single-quoted on purpose: $1 is its argument
   assert "adopted workflows install their tools without sudo" \
     bash -c '! grep -n "sudo " "$1/scripts/adopt/ci.yml" "$1/scripts/adopt/settings-gate.yml" | grep -v "# no sudo"' _ "$SCAFFOLD_ROOT"
   # shellcheck disable=SC2016 # the pattern names a literal ${GITHUB_SERVER_URL} in the workflow
