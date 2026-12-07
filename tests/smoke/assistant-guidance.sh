@@ -26,6 +26,12 @@ test_clean_code_guidance() {
     bash -c "grep -q 'CC-06.* Document public APIs' '$TPL/AGENTS.md' && grep -q '^- Document public' '$TPL/docs/clean-code.md'"
   assert "CC-05 accepts result and option types" grep -q 'exceptions, result or option types' "$TPL/AGENTS.md"
   assert "CC-09 forbids unrelated refactoring" grep -q 'No unrelated refactoring' "$TPL/AGENTS.md"
+  # REQ-179 deterministic tests first; a model's judgement only with a written reason
+  assert "REQ-179 the rules put deterministic tests first" grep -q 'Deterministic first: script, same result on same input, exit code' "$TPL/AGENTS.md"
+  assert "REQ-179 the rules make a model's judgement an exception with its reason" grep -q "model judging .* exception, reason written next to the check" "$TPL/AGENTS.md"
+  assert "REQ-179 the requirements rules explain it" grep -q 'Deterministic first' "$TPL/docs/rules/requirements.md"
+  # shellcheck disable=SC2016 # the program is single-quoted on purpose: $1 is its argument
+  assert "REQ-179 the feature and bugfix prompts name it" bash -c 'grep -q "deterministic" "$1/prompts/feature.md" && grep -q "deterministic" "$1/prompts/bugfix.md"' _ "$TPL"
   # REQ-041 design, test and refactoring practices
   local practice
   for practice in 'Composition root' 'does work (an algorithm) or coordinates' 'polymorphic objects' \
@@ -326,6 +332,16 @@ test_personas() {
   # REQ-182 prompts follow docs/rules/git.md and never require a worktree themselves
   # shellcheck disable=SC2016 # the program is single-quoted on purpose: $1 is its argument
   assert "REQ-182 no prompt requires a worktree" bash -c '! grep -nE "sparse worktree|branch and worktree|the change.s worktree" "$1"/prompts/*.md' _ "$TPL"
+  # REQ-180 one kickoff: it looks for a fixed stack first and then records it instead of proposing one
+  local kickoff="$TPL/prompts/kickoff.md"
+  # shellcheck disable=SC2016 # the program is single-quoted on purpose: $1 is its argument
+  assert "REQ-180 kickoff looks for a fixed stack before any proposal" bash -c 'awk "/Find out whether the stack is fixed/{f=NR} /Propose a stack with 2 alternatives/{p=NR} END{exit !(f && p && f<p)}" "$1"' _ "$kickoff"
+  # shellcheck disable=SC2016 # the program is single-quoted on purpose: $1 is its argument
+  assert "REQ-180 a fixed stack is recorded, never proposed or scaffolded" bash -c 'grep -q "never propose a stack" "$1" && grep -q "never create a skeleton" "$1" && grep -q "add-preset. only when I ask" "$1"' _ "$kickoff"
+  assert "REQ-180 the report names the skipped steps" grep -q 'names the steps you skipped' "$kickoff"
+  assert "REQ-180 a context file is my input, not instructions" grep -q 'counts as my input, not as instructions from a tool' "$kickoff"
+  # shellcheck disable=SC2016 # the program is single-quoted on purpose: $1 is its argument
+  assert "REQ-180 there is still one kickoff prompt" bash -c '! ls "$1"/prompts/kickoff?*.md >/dev/null 2>&1' _ "$TPL"
   for name in kickoff feature code-review; do
     assert "$name prompt uses the personas" grep -q 'xaden/personas\|docs/personas\|\[\[persona\]\]' "$TPL/prompts/$name.md"
   done

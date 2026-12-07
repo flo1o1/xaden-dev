@@ -22,7 +22,9 @@ ADOPT_ASSISTANTS=""
 ADOPT_CHECKS=""        # newline separated "kind=command" the person named (--check)
 ADOPT_PRESET=""        # stack whose preset the person accepted, or empty
 ADOPT_WORKFLOW=worktrees  # worktrees or branches (REQ-182)
+PRESET_ONLY=""         # add-preset --only: comma separated tools of the preset, or empty: all (REQ-181)
 ADOPT_WORKTREES=0      # 1 when the person wants a worktrees/ folder
+ADOPT_SETTINGS_REVIEW=""  # solo when the person chose it (REQ-178), or empty: team
 ADOPT_CODEOWNER=""     # --codeowner: who reviews the control files (REQ-141), or empty: no candidate
 ADOPT_HOOKS=1          # 0 = --skip-hooks
 ADOPT_CI=1             # 0 = --skip-ci
@@ -149,6 +151,7 @@ hook-checks = lint
 # Without this line Xaden looks at the project (package.json, pyproject.toml) when it checks.
 ${1:+expect = $(printf '%s' "$1" | tr ' ' ',')}
 EOF
+  [ -z "$ADOPT_SETTINGS_REVIEW" ] || printf '# The author may accept their own check-settings changes: a self-review, not a second pair of eyes (REQ-174).\nsettings-review = %s\n' "$ADOPT_SETTINGS_REVIEW"
   [ -z "$ADOPT_UPDATE_CHECK" ] || printf '# Look for a newer Xaden and outdated dependencies: off, or an interval such as 12h, 1d, 7d. It only reports.\nupdate-check = %s\n' "$ADOPT_UPDATE_CHECK"
   [ -z "$SCAN_TEST" ] || printf 'check.test = %s\n' "$SCAN_TEST"
   [ -z "$SCAN_LINT" ] || printf 'check.lint = %s\n' "$SCAN_LINT"
@@ -316,6 +319,73 @@ preset_files() {
   esac
 }
 
+# preset_tools <stack>: "tool kind file" for each tool of the preset; "-" when the tool has no file of its own (REQ-181).
+preset_tools() {
+  case "$1" in
+    python) printf 'ruff lint ruff.toml
+mypy typecheck mypy.ini
+pytest test -
+pip-audit audit -
+bandit security -
+' ;;
+    node) printf 'eslint lint eslint.config.mjs
+node-test test -
+tsc typecheck -
+npm-audit audit -
+' ;;
+  esac
+}
+
+# preset_tool_field <stack> <column> <value> <wanted column>: looks a column of preset_tools up by another one.
+preset_tool_field() {
+  preset_tools "$1" | awk -v by="$2" -v value="$3" -v want="$4" '$by == value { print $want; exit }'
+}
+
+# preset_selects <stack> <tool>: true when --only is empty or names the tool (PRESET_ONLY, comma separated).
+preset_selects() {
+  [ -z "$PRESET_ONLY" ] || case ",$PRESET_ONLY," in *",$2,"*) ;; *) return 1 ;; esac
+}
+
+# check_preset_only <stack>: dies when --only names a tool the preset does not have.
+check_preset_only() {
+  local tool valid
+  valid="$(preset_tools "$1" | awk '{ print $1 }' | tr '\n' ',' | sed 's/,$//')"
+  for tool in $(printf '%s' "$PRESET_ONLY" | tr ',' ' '); do
+    case ",$valid," in *",$tool,"*) ;; *) die "--only: '$tool' is not a tool of the $1 preset; valid: $valid" ;; esac
+  done
+}
+
+# tool_configured <dir> <tool>: prints where the project configures the tool already, in any place
+# the tool reads (REQ-181); returns 1 when it does not.
+tool_configured() {
+  local dir=$1 tool=$2 file
+  case "$tool" in
+    ruff)
+      for file in .ruff.toml ruff.toml; do repo_has "$dir" "$file" && { echo "$file"; return 0; }; done
+      repo_grep "$dir" '^\[tool\.ruff' pyproject.toml && { echo "pyproject.toml ([tool.ruff])"; return 0; } ;;
+    mypy)
+      for file in mypy.ini .mypy.ini; do repo_has "$dir" "$file" && { echo "$file"; return 0; }; done
+      repo_grep "$dir" '^\[mypy\]' setup.cfg && { echo "setup.cfg ([mypy])"; return 0; }
+      repo_grep "$dir" '^\[tool\.mypy\]' pyproject.toml && { echo "pyproject.toml ([tool.mypy])"; return 0; } ;;
+    eslint)
+      for file in eslint.config.js eslint.config.mjs eslint.config.cjs eslint.config.ts eslint.config.mts eslint.config.cts \
+        .eslintrc .eslintrc.js .eslintrc.cjs .eslintrc.json .eslintrc.yml .eslintrc.yaml; do
+        repo_has "$dir" "$file" && { echo "$file"; return 0; }
+      done
+      repo_grep "$dir" '"eslintConfig"[[:space:]]*:' package.json && { echo "package.json (eslintConfig)"; return 0; } ;;
+  esac
+  return 1
+}
+
+# offer_preset_copy <dir> <stack> <file>: the preset's version next to the project's as <file>.xaden-new, on request (REQ-069).
+offer_preset_copy() {
+  local dir=$1 stack=$2 file=$3
+  if ask "Save the preset's version next to it as $file.xaden-new?"; then
+    cp "$SCAFFOLD_ROOT/template/presets/$stack/$file" "$dir/$file.xaden-new"
+    note_footprint "$dir" file "$file.xaden-new"
+  fi
+}
+
 # preset_commands <stack>: "kind=command" for what the preset's tools run.
 preset_commands() {
   case "$1" in
@@ -344,30 +414,42 @@ preset_install_command() {
 # apply_preset <dir> <stack>: step 4. Writes the preset's configuration at the repository root,
 # where its tools expect it. A file that exists is never overwritten; when it differs, the
 # difference is shown and the preset's version goes next to it as <file>.xaden-new if the person
-# says yes (REQ-069). Commands are mapped in xaden.conf for the gaps only.
+# says yes (REQ-069). A tool configured elsewhere keeps that configuration (REQ-181). Commands are
+# mapped in xaden.conf for the gaps only, and only for the tools PRESET_ONLY selects. Ends with a
+# list of what was written, skipped and mapped.
 apply_preset() {
-  local dir=$1 stack=$2 file kind line conf="$1/xaden/xaden.conf"
+  local dir=$1 stack=$2 file kind line tool place conf="$1/xaden/xaden.conf" summary=""
   for file in $(preset_files "$stack"); do
-    if [ -e "$dir/$file" ]; then
+    tool="$(preset_tool_field "$stack" 3 "$file" 1)"
+    if [ -n "$tool" ] && ! preset_selects "$stack" "$tool"; then
+      summary="$summary  skipped: $file (not in --only)"$'\n'
+    elif [ -e "$dir/$file" ]; then
+      summary="$summary  skipped: $file (exists already)"$'\n'
       if ! cmp -s "$SCAFFOLD_ROOT/template/presets/$stack/$file" "$dir/$file"; then
         warn "$file exists and differs from Xaden's preset; it is left unchanged. The difference:"
         diff -u "$dir/$file" "$SCAFFOLD_ROOT/template/presets/$stack/$file" | sed 's/^/    /' >&2 || true
-        if ask "Save the preset's version next to it as $file.xaden-new?"; then
-          cp "$SCAFFOLD_ROOT/template/presets/$stack/$file" "$dir/$file.xaden-new"
-          note_footprint "$dir" file "$file.xaden-new"
-        fi
+        offer_preset_copy "$dir" "$stack" "$file"
       fi
+    elif [ -n "$tool" ] && place="$(tool_configured "$dir" "$tool")"; then
+      warn "$tool is configured in $place already; $file is not written, so that configuration stays in charge."
+      summary="$summary  skipped: $file ($tool is configured in $place)"$'\n'
+      offer_preset_copy "$dir" "$stack" "$file"
     else
       cp "$SCAFFOLD_ROOT/template/presets/$stack/$file" "$dir/$file"
       note_footprint "$dir" preset-file "$file"
+      summary="$summary  written: $file"$'\n'
     fi
   done
   for kind in $SCAN_GAPS; do
     [ -z "$(conf_get "$conf" "check.$kind")" ] || continue
+    preset_selects "$stack" "$(preset_tool_field "$stack" 2 "$kind" 1)" || continue
     line="$(preset_commands "$stack" | grep "^$kind=" || true)"
-    [ -z "$line" ] || conf_set "$conf" "check.$kind" "${line#*=}"
-    [ -z "$line" ] || [ -z "$(preset_findings_status "$stack" "$kind")" ] || conf_set "$conf" "findings-status.$kind" "$(preset_findings_status "$stack" "$kind")"
+    [ -n "$line" ] || continue
+    conf_set "$conf" "check.$kind" "${line#*=}"
+    [ -z "$(preset_findings_status "$stack" "$kind")" ] || conf_set "$conf" "findings-status.$kind" "$(preset_findings_status "$stack" "$kind")"
+    summary="$summary  mapped: check.$kind = ${line#*=}"$'\n'
   done
+  printf 'The %s preset:\n%s' "$stack" "${summary:-  nothing to do}"$'\n'
 }
 
 # --- committing a step ------------------------------------------------------------------

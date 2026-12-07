@@ -13,6 +13,20 @@ CHECKS_PASSED=0
 SKIPPED_CHECKS=""
 # "1" makes a missing tool a failure instead of a skipped check.
 STRICT="${STRICT:-0}"
+# The file this run records each check in (REQ-183), or empty: nothing is recorded.
+CHECK_RECORD="${CHECK_RECORD:-}"
+
+# record_check <state> <label> [reason] [output-file]: one line in CHECK_RECORD (format in report-lib.sh),
+# with up to five non-empty lines of the output file.
+record_check() {
+  [ -n "$CHECK_RECORD" ] || return 0
+  printf '%s\t%s\t%s\n' "$1" "$2" "${3:-}" >>"$CHECK_RECORD"
+  [ -z "${4:-}" ] || [ ! -s "$4" ] || awk 'NF && shown < 5 { print "\t> " $0; shown++ }' "$4" >>"$CHECK_RECORD"
+}
+
+# check_passed <label> / check_failed <label> [output-file]: count one check and record it.
+check_passed() { CHECKS_PASSED=$((CHECKS_PASSED + 1)); record_check passed "$1"; }
+check_failed() { FAILURES=$((FAILURES + 1)); record_check failed "$1" "" "${2:-}"; }
 
 # --- messages (REQ-074) --------------------------------------------------------------
 # Four kinds, each marked the same way: question 🐉, warning ⚠️ (stderr), error 🔥 (stderr,
@@ -102,10 +116,11 @@ has_command() { command -v "$1" >/dev/null 2>&1; }
 record_missing_tool() {
   if [ "$STRICT" = "1" ]; then
     warn "required tool missing: $2 ($1)"
-    FAILURES=$((FAILURES + 1))
+    check_failed "$1"
   else
     warn "SKIPPED $1: '$2' not installed"
     SKIPPED_CHECKS="$SKIPPED_CHECKS${SKIPPED_CHECKS:+, }$1"
+    record_check skipped "$1" "'$2' not installed"
   fi
 }
 
@@ -119,12 +134,17 @@ run_tool() {
     return 0
   fi
   info "$label"
-  if "$binary" "$@"; then
-    CHECKS_PASSED=$((CHECKS_PASSED + 1))
-  else
-    warn "$label failed"
-    FAILURES=$((FAILURES + 1))
+  if [ -z "$CHECK_RECORD" ]; then
+    if "$binary" "$@"; then check_passed "$label"; else warn "$label failed"; check_failed "$label"; fi
+    return 0
   fi
+  # recorded run (REQ-183): the output is kept to quote a failure, then shown on its own stream
+  local out err status=0
+  out="$(mktemp)" err="$(mktemp)"
+  "$binary" "$@" >"$out" 2>"$err" || status=$?
+  cat "$out"; cat "$err" >&2
+  if [ "$status" -eq 0 ]; then check_passed "$label"; else warn "$label failed"; cat "$err" "$out" >"$out.both"; check_failed "$label" "$out.both"; fi
+  rm -f "$out" "$err" "$out.both"
 }
 
 # finish_checks: prints the summary and exits. Failures exit 1. Skipped checks never count
@@ -277,7 +297,7 @@ require() {
   shift
   if ! "$@" >/dev/null 2>&1; then
     warn "missing: $description"
-    FAILURES=$((FAILURES + 1))
+    check_failed "missing: $description"
   fi
 }
 

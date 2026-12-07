@@ -2,7 +2,7 @@
 # Adds Xaden to an existing repository, or takes it out again (REQ-066, REQ-067, REQ-069, REQ-070, REQ-073).
 # Usage: xaden project adopt [--scan | --plan] [--yes] [--assistants <list>] [--mode <mode>]
 #                    [--check <kind>=<command>]... [--preset | --no-preset] [--workflow <worktrees|branches>] [--codeowner <@owner>] [--skip-hooks] [--skip-ci]
-#                    [--commit-convention <conventional|other>] [--init]
+#                    [--commit-convention <conventional|other>] [--settings-review <solo|team>] [--init]
 #        xaden project remove [--yes]
 #   --scan        read the repository and report what it has; changes nothing
 #   --plan        print the exact diff and the files a run would create or change; changes nothing
@@ -13,6 +13,7 @@
 #   --check       name a command the scan could not find, for example --check test="make verify"
 #   --commit-convention  conventional | other   default: what the scan finds in the history
 #   --workflow    worktrees (one worktree per change, adds worktrees/) | branches (one branch at a time here)
+#   --settings-review  solo | team   default: team; a history with at most one author gets the question (REQ-178)
 #   --init        no Git repository here: set one up with git init without asking (without it, a terminal gets the question)
 # The repository's own build, tests, docs and workflows are never changed: Xaden adds the folder
 # xaden/, a marked block in AGENTS.md, and for Claude Code users the line @AGENTS.md in CLAUDE.md
@@ -43,6 +44,7 @@ ADOPT_INIT=0           # --init: set up a repository here when there is none (RE
 ADOPT_INITIALISED=0    # this run set one up: the closing hint names the remote
 PRESET_CHOICE=ask      # ask, yes, no
 WORKFLOW_CHOICE=ask    # ask, worktrees, branches (REQ-182)
+SETTINGS_REVIEW_CHOICE=ask  # ask, solo, team (REQ-178)
 EXIT_UNSUPPORTED=4     # an unsupported hook manager or CI system (a manual step is printed)
 
 usage() {
@@ -74,6 +76,9 @@ parse_arguments() {
       --mode)
         shift
         case " $CHECK_MODES " in *" ${1:-} "*) ADOPT_MODE=$1 ;; *) die "--mode must be one of: $CHECK_MODES" ;; esac ;;
+      --settings-review)
+        shift
+        case "${1:-}" in solo | team) SETTINGS_REVIEW_CHOICE=$1 ;; *) die "--settings-review must be solo or team" ;; esac ;;
       --commit-convention)
         shift
         case "${1:-}" in conventional | other) ADOPT_CONVENTION=$1 ;; *) die "--commit-convention must be conventional or other" ;; esac ;;
@@ -199,6 +204,28 @@ choose_codeowner() {
   elif [ -n "$ASK_TEXT_ANSWER" ]; then warn "'$ASK_TEXT_ANSWER' is not @user or @org/team; no code owners candidate"; fi
 }
 
+# choose_settings_review (REQ-178): a history with at most one author is offered settings-review = solo (REQ-174).
+# Never set without the question: --yes and no terminal only name the option.
+choose_settings_review() {
+  case "$SETTINGS_REVIEW_CHOICE" in
+    solo) ADOPT_SETTINGS_REVIEW=solo; return 0 ;;
+    team) return 0 ;;
+  esac
+  [ "$(commit_author_count)" -le 1 ] || return 0
+  if [ "$ASSUME_YES" = 1 ] || ! has_terminal; then
+    echo "One author in the history: --settings-review solo lets the author accept their own check-settings changes (a self-review)."
+    return 0
+  fi
+  if ask "Only one person has committed here. Set settings-review = solo, so the author may add the label xaden-settings-accepted? That is a self-review: it keeps the pause and the record, not a second pair of eyes."; then
+    ADOPT_SETTINGS_REVIEW=solo
+  fi
+}
+
+# commit_author_count: the number of distinct author e-mails in the history; 0 without a commit.
+commit_author_count() {
+  { git -C "$ADOPT_REPO" log --format=%ae 2>/dev/null || true; } | sort -u | grep -c . || true
+}
+
 # run_steps <dir> <record>: the steps, one commit each. record=1 also records the baselines.
 run_steps() {
   local dir=$1 record=$2
@@ -251,7 +278,7 @@ record_baselines() {
 scratch_copy() {
   local dir=$1
   if has_commits; then
-    git -C "$ADOPT_REPO" archive HEAD | tar -x -C "$dir"
+    extract_tree "$ADOPT_REPO" HEAD "$dir"
   else
     (cd "$ADOPT_REPO" && tar --exclude=./.git -cf - .) | tar -x -C "$dir"
   fi
@@ -358,6 +385,7 @@ adopt_main() {
   choose_preset
   choose_workflow
   choose_codeowner
+  choose_settings_review
   if [ -n "$SCAN_UNRECOGNISED$SCAN_FOUND_TOOLS" ] && [ "$ASSUME_YES" != 1 ] && has_terminal; then
     ask "Some tools were not recognised (listed above) and get no check. Continue anyway? Name their commands with --check <kind>=<command>." ||
       { echo "Nothing was changed."; return 0; }

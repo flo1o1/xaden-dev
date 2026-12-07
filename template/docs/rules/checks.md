@@ -23,6 +23,12 @@ Moved from `AGENTS.md` (REQ-126), rule IDs and wording unchanged. `AGENTS.md` sa
 
 - End every task with a completion report. A check you could not run is listed as skipped,
   never as passed; "none" is only written when it is true.
+- Do not write the "Checks run" and "Checks skipped" lines yourself (REQ-183): run `scripts/check.sh --report`
+  and paste the block it prints from the results of that run, then fill in the unresolved findings and the
+  acceptance evidence. `scripts/check.sh --verify-report <file>` fails when a pasted report does not match the
+  last full run, or that run is older than the current commit and working tree; a stop hook can run it.
+- A delegated check (`delegate.<kind> = ci:<job-id>`, REQ-184) is listed under "Checks delegated" with the state of its CI job,
+  never as passed. Before you call the work done, the job must be `passed` for the current commit; otherwise say so in the report.
 
   ```
   COMPLETION REPORT

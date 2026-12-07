@@ -246,7 +246,7 @@ test_install_ways() {
   # The zip way: an archive has no .git; install.sh and xaden project create must still work from it.
   version="$(tr -d '[:space:]' <"$SCAFFOLD_ROOT/VERSION")"
   mkdir -p "$extracted"
-  git -C "$SCAFFOLD_ROOT" archive HEAD | tar -x -C "$extracted"
+  extract_tree "$SCAFFOLD_ROOT" HEAD "$extracted"
   assert "extracted archive has no git history" test ! -e "$extracted/.git"
   export XADEN_HOME="$WORKDIR/zip-home"
   assert "extracted archive installs the xaden command" "$extracted/scripts/install.sh" "$WORKDIR/zip-bin"
@@ -259,7 +259,7 @@ test_install_ways() {
   assert "xaden from the archive creates a project" bash -c "cd '$WORKDIR' && '$WORKDIR/zip-bin/xaden' project create zip-app"
   # A second extraction installs over the first; an older link into a former folder is replaced (REQ-098).
   mkdir -p "$extracted-next" "$WORKDIR/old-style-bin"
-  git -C "$SCAFFOLD_ROOT" archive HEAD | tar -x -C "$extracted-next"
+  extract_tree "$SCAFFOLD_ROOT" HEAD "$extracted-next"
   assert "a second extraction installs again" "$extracted-next/scripts/install.sh" "$WORKDIR/zip-bin"
   ln -s "$extracted/scripts/xaden.sh" "$WORKDIR/old-style-bin/xaden"
   assert "an older link into a former folder is replaced" "$extracted-next/scripts/install.sh" "$WORKDIR/old-style-bin"
@@ -452,7 +452,7 @@ test_sign_release() {
 test_release_archive() {
   local extracted="$WORKDIR/archive-run" bin="$WORKDIR/archive-bin" root="$WORKDIR/archive-root" repo="$WORKDIR/archive-repo" path
   mkdir -p "$extracted"
-  git -C "$SCAFFOLD_ROOT" archive "$(git -C "$SCAFFOLD_ROOT" write-tree)" | tar -x -C "$extracted"
+  extract_tree "$SCAFFOLD_ROOT" "$(git -C "$SCAFFOLD_ROOT" write-tree)" "$extracted"
   for path in tests xaden docs/release-signing.md docs/site-pages.txt .githooks .github .claude inbox \
     AGENTS.md CLAUDE.md scripts/sign-release.sh scripts/release-scaffold.sh scripts/check-scaffold.sh scripts/setup.sh; do
     assert "the archive leaves out $path" test ! -e "$extracted/$path"
@@ -463,7 +463,7 @@ test_release_archive() {
   assert "the archive installs the xaden command" env XADEN_HOME="$WORKDIR/archive-home" "$extracted/scripts/install.sh" "$bin"
   mkdir -p "$repo" && git -C "$repo" init -q -b main && printf 'x\n' >"$repo/README.md" && git -C "$repo" add README.md && git -C "$repo" commit -q -m "chore: init"
   assert "xaden project adopt --plan works from the archive" bash -c "cd '$repo' && '$bin/xaden' project adopt --plan"
-  mkdir -p "$extracted-head" && git -C "$SCAFFOLD_ROOT" archive HEAD | tar -x -C "$extracted-head"
+  mkdir -p "$extracted-head" && extract_tree "$SCAFFOLD_ROOT" HEAD "$extracted-head"
   assert "a clone and its extracted archive have the same tree checksum" test "$(tree_checksum "$SCAFFOLD_ROOT")" = "$(tree_checksum "$extracted-head")"
   assert "the guides name no path of a maintainer's machine" test -z "$(grep -rnE '/Users/|/home/[a-z]' "$SCAFFOLD_ROOT/docs/guide" || true)"
 

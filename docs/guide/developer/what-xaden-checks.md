@@ -49,6 +49,37 @@ instead: a warning in `advisory` and `changed-files`, a failure in `strict`.
 
 A project made by `xaden project create` never prints this line for what its stacks run.
 
+## The completion report comes from the run
+
+An assistant ends each task with a completion report (checks run, checks skipped, unresolved findings, acceptance evidence). The first two
+come from the tool, not from the assistant's wording (REQ-183): `xaden check --report` runs the full check and then prints the block from
+its results, one line per check with its state (passed, failed, warned, skipped), up to five quoted lines of each failing check and the
+reason of each skipped one. The assistant pastes it and fills in the findings and the evidence.
+
+Every full run keeps its results in `xaden/last-check` inside the repository's git directory, so nothing lands in the working tree and each
+worktree has its own. `xaden check --verify-report <file>` runs nothing and fails when the pasted block differs from that run (a check
+reported as passed that failed or never ran, a skipped check reported as run, a check left out) or when the run is older than the current
+commit or working tree. A stop hook of your assistant can run it.
+
+## A check that runs only in CI
+
+Some checks cannot run on the host: the dependencies live in a container image, or the tests need hardware. Instead of leaving a gap or
+mapping a command that works on one machine only, delegate the check to a job of your own CI (REQ-184):
+
+```
+delegate.e2e = ci:integration
+```
+
+`xaden check` then reports `DELEGATED: e2e (CI job integration: <state>)` and never counts it as passed. The job id must be a job in a
+workflow under `.github/workflows/` or `.forgejo/workflows/`; a missing one fails the check in `strict` mode, with `--strict` and in CI,
+and warns otherwise. The state is what this machine can tell for the current commit: with `gh` it is the job's result (`passed`,
+`failed`, `pending`, `not run for this commit`), without `gh` it is `not verified`, and in CI it is `runs in this CI`, because the job
+runs alongside. `xaden check --report` lists delegated checks in their own section. A delegated kind closes the gap of `expect`.
+
+Only a required status check guards the merge: add the job to the branch protection (or the ruleset). A private GitHub repository on
+the free plan has no branch protection; there the state in the report is the only evidence. Changing a `delegate.*` line is reviewed
+like any other check setting.
+
 ## Make the gates blocking
 
 Four settings turn the checks from advice into a gate:
@@ -79,6 +110,14 @@ A project with one maintainer sets `settings-review = solo` in `xaden/xaden.conf
 The workflow `xaden project adopt` writes passes the label as `SETTINGS_ACCEPTED`; an older workflow needs the new one (`xaden project pin` writes it beside yours as `xaden.yml-dist`).
 
 The workflow `xaden-settings.yml` (REQ-160) makes this judgment independent of the pull request. It runs on `pull_request_target`, so GitHub reads it from the base branch and a pull request can neither edit nor delete it. It installs the Xaden version pinned on the base branch, verifies its checksum, fetches the pull request as git objects and compares both sides with `git show`: nothing of the pull request is checked out or run. An unknown scope (no merge base, a ref that is missing) fails the run. Make the job `settings` a required status check of the default branch, next to `xaden`. A project adopted before this workflow existed gets it from `xaden project pin` as `.github/workflows/xaden-settings.yml-dist`; rename it, merge it, and add the required check.
+
+On Forgejo Actions (REQ-185) the same `xaden-settings.yml` works: Forgejo also runs `pull_request_target` from the default branch, so a
+pull request cannot change its checker, and the workflow reads the timeline from the Forgejo API with `curl` instead of `gh`
+(`template/scripts/forgejo-timeline.sh` turns Forgejo's label and push entries into the events of the label rule; every push, forced or
+not, counts as a push). Add `settings` to the "Status check patterns" of the branch protection. Two differences: the automatic token
+has write permission there (the workflow runs nothing of the pull request, so no code of the pull request gets it), and the main
+workflow `xaden.yml` is not adapted to Forgejo yet. The Forgejo path is tested against the API's format, not yet on a Forgejo instance;
+the reasons are in `xaden/decisions/0002-forgejo-settings-check.md`.
 
 Limits: the label `xaden-settings-accepted` is as strong as the right to label (it counts only from a person other than the author, after the last push), and the settings check of `xaden.yml` is still there for a quick local result but is not what the ruleset trusts. Protect `xaden/xaden.conf`, `xaden/baselines/` and `.github/workflows/` with required review as well (CODEOWNERS and branch protection).
 A repository that was not adopted at the merge base, and every run outside a pull request, compares nothing.

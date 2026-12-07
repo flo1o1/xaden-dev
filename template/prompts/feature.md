@@ -2,7 +2,7 @@
 title: Build a feature
 type: prompt
 status: stable
-version: 1.6.1
+version: 1.7.1
 works-with: [claude-code, chatgpt, local-llm]
 tags: [prompt, development]
 ---
@@ -36,7 +36,8 @@ Implement one capability, test-first, tracked in requirements.
 4. If the code is hard to change for this feature, refactor first ([[refactor]], separate
    commit, tests green). Otherwise leave unrelated code alone (CC-09).
 5. For each step: write a failing test that cites the `REQ-nnn`, make it pass, refactor
-   (Red → Green → Refactor). Validate all external input at the boundary (CC-07); make errors
+   (Red → Green → Refactor). The test is deterministic: a script with an exit code, not a model
+   judging output (AGENTS.md §4). Validate all external input at the boundary (CC-07); make errors
    explicit (CC-05). Details and examples for the CC rules: `docs/clean-code.md`.
 6. Run `scripts/check.sh`; fix all findings.
 7. If the feature touches input, auth, data, files, network or dependencies: run the
