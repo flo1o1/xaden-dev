@@ -283,21 +283,31 @@ tools_for() {
   printf '%s' "$(versions_dir)/$version"
 }
 
+# runner_label <workflow>: the runner label of the workflow's job, so a candidate keeps a label the team chose for its own
+# runner (REQ-187); ubuntu-latest when the file has none or one that is not a plain label.
+runner_label() {
+  local label
+  label="$(sed -n 's/^    runs-on: *//p' "$1" 2>/dev/null | head -n 1)"
+  if grep -Eq '^[A-Za-z0-9._:-]+$' <<<"$label"; then printf '%s' "$label"; else printf ubuntu-latest; fi
+}
+
 # ci_candidate <worktree> <tools> <version> <checksum> (REQ-129): the workflow a fresh adoption of <version> would write,
 # beside the project's own as xaden.yml-dist when the two differ. The project's file is never replaced, because a team
 # may have edited it; what an older one lacks (the signed-record step a signed-only project needs, the Python audit
 # tools) is for the team to merge.
 ci_candidate() {
-  local worktree=$1 tools=$2 version=$3 checksum=$4 workflow branch candidate
-  workflow="$worktree/.github/workflows/xaden.yml"
+  local worktree=$1 tools=$2 version=$3 checksum=$4 workflows workflow branch candidate
+  workflows="$(ci_workflow_dir "$worktree")" # REQ-186
+  workflow="$worktree/$workflows/xaden.yml"
   [ -f "$tools/scripts/adopt/ci.yml" ] && [ -f "$tools/scripts/adopt/ci-commit-step.yml" ] || return 0
   branch="$(sed -n 's/^ *branches: \[\(.*\)\].*/\1/p' "$workflow" | head -n 1)"
   candidate="$workflow-dist"
-  { sed -e "s/@VERSION@/$version/g" -e "s/@CHECKSUM@/$checksum/g" -e "s/@DEFAULT_BRANCH@/${branch:-main}/g" "$tools/scripts/adopt/ci.yml"
+  { sed -e "s/@VERSION@/$version/g" -e "s/@CHECKSUM@/$checksum/g" -e "s/@DEFAULT_BRANCH@/${branch:-main}/g" \
+      -e "s/^    runs-on: ubuntu-latest\$/    runs-on: $(runner_label "$workflow")/" "$tools/scripts/adopt/ci.yml"
     cat "$tools/scripts/adopt/ci-commit-step.yml"; } >"$candidate"
   if cmp -s "$workflow" "$candidate"; then rm -f "$candidate"; return 0; fi
-  note_footprint "$worktree" file ".github/workflows/xaden.yml-dist"
-  warn "your CI workflow differs from the one Xaden $version generates; the new one is .github/workflows/xaden.yml-dist (merge what you need, then delete it): diff .github/workflows/xaden.yml .github/workflows/xaden.yml-dist"
+  note_footprint "$worktree" file "$workflows/xaden.yml-dist"
+  warn "your CI workflow differs from the one Xaden $version generates; the new one is $workflows/xaden.yml-dist (merge what you need, then delete it): diff $workflows/xaden.yml $workflows/xaden.yml-dist"
   if [ "$(conf_get "$worktree/xaden/xaden.conf" require-signature)" = true ] && ! grep -q '\.signed' "$workflow"; then
     warn "require-signature = true: a fresh CI runner needs the step that records the pinned checksum (the .signed file in xaden.yml-dist), or the checks stop with 'no matching signature on record'"
   fi
@@ -306,20 +316,23 @@ ci_candidate() {
 # settings_candidate <worktree> <tools> (REQ-160): the workflow that judges the check settings from the base branch, beside
 # the project's own as xaden-settings.yml-dist when the project has none or another one. Like the main workflow it is never replaced.
 settings_candidate() {
-  local worktree=$1 tools=$2 version=$3 workflow candidate
+  local worktree=$1 tools=$2 version=$3 workflows workflow candidate label_from
+  workflows="$(ci_workflow_dir "$worktree")" # REQ-186
   [ -f "$tools/scripts/adopt/settings-gate.yml" ] || return 0
-  workflow="$worktree/.github/workflows/xaden-settings.yml"
+  workflow="$worktree/$workflows/xaden-settings.yml"
   candidate="$workflow-dist"
-  if cmp -s "$workflow" "$tools/scripts/adopt/settings-gate.yml"; then rm -f "$candidate"; return 0; fi
-  mkdir -p "$worktree/.github/workflows"
-  cp "$tools/scripts/adopt/settings-gate.yml" "$candidate"
-  note_footprint "$worktree" file ".github/workflows/xaden-settings.yml-dist"
-  warn "Xaden $version judges changed check settings from the base branch with .github/workflows/xaden-settings.yml; the new one is .github/workflows/xaden-settings.yml-dist (rename it, then make the job settings a required status check)"
+  mkdir -p "$worktree/$workflows"
+  label_from="$workflow"
+  [ -f "$label_from" ] || label_from="$worktree/$workflows/xaden.yml" # a project without it runs on the main workflow's runner
+  sed "s/^    runs-on: ubuntu-latest\$/    runs-on: $(runner_label "$label_from")/" "$tools/scripts/adopt/settings-gate.yml" >"$candidate"
+  if cmp -s "$workflow" "$candidate"; then rm -f "$candidate"; return 0; fi
+  note_footprint "$worktree" file "$workflows/xaden-settings.yml-dist"
+  warn "Xaden $version judges changed check settings from the base branch with $workflows/xaden-settings.yml; the new one is $workflows/xaden-settings.yml-dist (rename it, then make the job settings a required status check)"
 }
 
 # pin_main [--check] [version]
 pin_main() {
-  local check_only=0 target="" conf root pinned tools checksum branch worktree base
+  local check_only=0 target="" conf root pinned tools checksum branch worktree base workflows
   while [ "$#" -gt 0 ]; do
     case "$1" in
       --check) check_only=1 ;;
@@ -363,12 +376,13 @@ pin_main() {
   # REQ-080, REQ-081 the command files follow the prompts of the new version
   assistants="$(conf_get "$worktree/xaden/xaden.conf" assistants)"
   if [ -n "$(command_kinds "$assistants")" ]; then sync_commands "$worktree" "$tools/template" "$assistants" "$SCAFFOLD_ROOT/template"; fi
-  if [ -f "$worktree/.github/workflows/xaden.yml" ]; then
-    sed -i.bak -e "s/^  XADEN_VERSION: .*/  XADEN_VERSION: \"$target\"/" -e "s/^  XADEN_CHECKSUM: .*/  XADEN_CHECKSUM: \"$checksum\"/" "$worktree/.github/workflows/xaden.yml"
-    rm -f "$worktree/.github/workflows/xaden.yml.bak"
+  workflows="$(ci_workflow_dir "$worktree")" # REQ-186
+  if [ -f "$worktree/$workflows/xaden.yml" ]; then
+    sed -i.bak -e "s/^  XADEN_VERSION: .*/  XADEN_VERSION: \"$target\"/" -e "s/^  XADEN_CHECKSUM: .*/  XADEN_CHECKSUM: \"$checksum\"/" "$worktree/$workflows/xaden.yml"
+    rm -f "$worktree/$workflows/xaden.yml.bak"
     # REQ-107 a workflow from before the commit check gets the step of the new version, on this branch only
-    if ! grep -q 'verify-commits --ci' "$worktree/.github/workflows/xaden.yml" && [ -f "$tools/scripts/adopt/ci-commit-step.yml" ]; then
-      cat "$tools/scripts/adopt/ci-commit-step.yml" >>"$worktree/.github/workflows/xaden.yml"
+    if ! grep -q 'verify-commits --ci' "$worktree/$workflows/xaden.yml" && [ -f "$tools/scripts/adopt/ci-commit-step.yml" ]; then
+      cat "$tools/scripts/adopt/ci-commit-step.yml" >>"$worktree/$workflows/xaden.yml"
     fi
     ci_candidate "$worktree" "$tools" "$target" "$checksum"
     settings_candidate "$worktree" "$tools" "$target"

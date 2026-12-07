@@ -2,7 +2,7 @@
 # Checks for every project, whatever its language, for scripts/check.sh. Sourced, not executed.
 # All optional (REQ-051): workflow linters run when installed; jscpd runs once .jscpd.json exists.
 
-WORKFLOW_PATTERN='^\.github/workflows/[^/]+\.ya?ml$'
+WORKFLOW_PATTERN='^\.(github|forgejo)/workflows/[^/]+\.ya?ml$' # REQ-186
 
 # has_project_file <regex>: true if a tracked file matches. grep reads all input (no -q):
 # stopping early would kill the listing with SIGPIPE, which pipefail reports as "no match".

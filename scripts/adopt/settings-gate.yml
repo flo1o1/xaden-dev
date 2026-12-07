@@ -35,7 +35,8 @@ jobs:
         run: |
           set -euo pipefail
           header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN_READ" | base64 | tr -d '\n')"
-          git -c "http.https://github.com/.extraheader=$header" fetch --no-tags origin "refs/pull/${PR_NUMBER}/head:refs/xaden/pr-head"
+          # the header goes to the forge this runs on: github.com, or a Forgejo instance (REQ-187)
+          git -c "http.${GITHUB_SERVER_URL}/.extraheader=$header" fetch --no-tags origin "refs/pull/${PR_NUMBER}/head:refs/xaden/pr-head"
       - name: Install the Xaden pinned on the base branch and check the settings
         env:
           EVENT_NAME: pull_request
@@ -88,6 +89,7 @@ jobs:
               return
             fi
             [ -x "$tree/template/scripts/forgejo-timeline.sh" ] || return 1
+            command -v jq >/dev/null || { echo "WARNING: jq is missing on this runner; the label does not count (REQ-187)" >&2; return 1; }
             while [ "$page" -le 100 ]; do
               body="$(curl -fsS -H "Authorization: token ${GH_TOKEN}" \
                 "${GITHUB_SERVER_URL}/api/v1/repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/timeline?limit=50&page=${page}")" || return 1

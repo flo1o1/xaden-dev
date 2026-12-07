@@ -102,7 +102,7 @@ Loosening any of the four is an approval point.
 
 The settings that decide how a project is checked live in the repository, so a pull request could loosen them and pass by its own rules.
 In a pull request run, CI compares `mode`, `missing-tools`, `hook-checks`, `expect`, `check.*`, `findings-status.*`, `require-signature`, `settings-review`, `version`, `checksum`, the AIDD pin (`aidd-cli`, `aidd-release`, `aidd-integrity`, `aidd-commit`), the
-baselines and `.github/workflows/xaden.yml` with the merge base. A difference fails the run with `check settings changed` and the changed lines,
+baselines and the Xaden workflows (`xaden.yml`, `xaden-settings.yml`, under `.github/workflows/` or `.forgejo/workflows/`) with the merge base. A difference fails the run with `check settings changed` and the changed lines,
 and no mapped command runs: a `check.lint = ...` line from a pull request never executes before someone read it. A baseline that grew counts as a change. A key with leading whitespace counts too, because the settings reader ignores the whitespace.
 
 A person other than the pull request's author reads the lines and adds the label `xaden-settings-accepted` after the last push; the run then continues with the changed settings. A label from the author, added before the last push (or before a force push), or removed again does not count, and a label the workflow cannot evaluate does not count either.
@@ -114,12 +114,13 @@ The workflow `xaden-settings.yml` (REQ-160) makes this judgment independent of t
 On Forgejo Actions (REQ-185) the same `xaden-settings.yml` works: Forgejo also runs `pull_request_target` from the default branch, so a
 pull request cannot change its checker, and the workflow reads the timeline from the Forgejo API with `curl` instead of `gh`
 (`template/scripts/forgejo-timeline.sh` turns Forgejo's label and push entries into the events of the label rule; every push, forced or
-not, counts as a push). Add `settings` to the "Status check patterns" of the branch protection. Two differences: the automatic token
-has write permission there (the workflow runs nothing of the pull request, so no code of the pull request gets it), and the main
-workflow `xaden.yml` is not adapted to Forgejo yet. The Forgejo path is tested against the API's format, not yet on a Forgejo instance;
-the reasons are in `xaden/decisions/0002-forgejo-settings-check.md`.
+not, counts as a push). Add `settings` to the "Status check patterns" of the branch protection. One difference: the automatic token
+has write permission there (the workflow runs nothing of the pull request, so no code of the pull request gets it). The main workflow
+`xaden.yml` runs on Forgejo as well (REQ-187); the setup is in [Add Xaden to a repository](add-xaden-to-a-repository.md#on-forgejo).
+The Forgejo path is tested against the API's format and with stand-ins for `tea`, not yet on a Forgejo instance; the reasons are in
+`xaden/decisions/0002-forgejo-settings-check.md` and `xaden/decisions/0003-forgejo-parity.md`.
 
-Limits: the label `xaden-settings-accepted` is as strong as the right to label (it counts only from a person other than the author, after the last push), and the settings check of `xaden.yml` is still there for a quick local result but is not what the ruleset trusts. Protect `xaden/xaden.conf`, `xaden/baselines/` and `.github/workflows/` with required review as well (CODEOWNERS and branch protection).
+Limits: the label `xaden-settings-accepted` is as strong as the right to label (it counts only from a person other than the author, after the last push), and the settings check of `xaden.yml` is still there for a quick local result but is not what the ruleset trusts. Protect `xaden/xaden.conf`, `xaden/baselines/` and the workflow folder with required review as well (CODEOWNERS and branch protection).
 A repository that was not adopted at the merge base, and every run outside a pull request, compares nothing.
 
 In pre-commit, a `check.*` line that differs from the last commit is shown and runs only after a yes; without a terminal it is skipped, and `xaden check` runs it later.
