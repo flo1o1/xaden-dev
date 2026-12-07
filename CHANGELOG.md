@@ -7,6 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 ### Changed
 - `xaden project release` and `scripts/release-scaffold.sh` refuse a release unless the security reviews folder holds a report with the new version in its file name, for example `2026-12-03-pre-release-0.9.3.md`; the run stops before anything changes and names the expected file. Save the report of the security review there before you release (REQ-176).
 
+### Fixed
+- On macOS, unpacking the committed tree (adopt plan copy, checksum, release signing, archive check) could fail at random with exit code 141: `tar` stopped at the end marker and `git archive` died of SIGPIPE under `pipefail`. Xaden now writes the archive to a file first.
+
 ## [0.9.2] - 2026-12-03
 
 ### Changed

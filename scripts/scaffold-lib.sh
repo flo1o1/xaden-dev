@@ -46,6 +46,17 @@ sha256_stdin() {
   if has_command sha256sum; then sha256sum | awk '{ print $1 }'; else shasum -a 256 | awk '{ print $1 }'; fi
 }
 
+# extract_tree <repo> <tree-ish> <dest>: unpack the committed tree of <repo> into <dest>.
+# Through a file, not a pipe: macOS tar stops at the end marker, and git archive, still writing its
+# padding, then dies of SIGPIPE under pipefail (exit 141).
+extract_tree() {
+  local file rc=0
+  file="$(mktemp)" || return 1
+  if ! { git -C "$1" archive --format=tar -o "$file" "$2" && tar -xf "$file" -C "$3"; }; then rc=1; fi
+  rm -f "$file"
+  return "$rc"
+}
+
 # tree_checksum <dir> [like]: SHA-256 over the paths and contents of the files of an Xaden tree.
 # A git checkout counts the files its last commit puts into a release archive (maintainer files are
 # export-ignored, REQ-094), an extracted release all files; both give the same value for the same
@@ -59,7 +70,7 @@ tree_checksum() {
   case "$like" in "" | mode1:*) ;; *) with_mode=0 ;; esac
   if [ -e "$dir/.git" ]; then
     staging="$(mktemp -d)"
-    git -C "$dir" archive HEAD | tar -x -C "$staging" || { rm -rf "${staging:?}"; return 1; }
+    extract_tree "$dir" HEAD "$staging" || { rm -rf "${staging:?}"; return 1; }
     dir=$staging
   fi
   # A link or special file is not hashed by the find below, so it could carry code the checksum skips (REQ-139).

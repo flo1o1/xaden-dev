@@ -23,7 +23,11 @@ REQUIRED_PATHS="VERSION CHANGELOG.md release-signers scripts/xaden.sh scripts/in
 
 main() {
   local files stray missing path
-  files="$(git -C "$ROOT" archive "$(git -C "$ROOT" write-tree)" | tar -t | grep -v '/$')" || die "cannot make an archive of $ROOT (is it a git repository?)"
+  archive="$(mktemp)" # global: the EXIT trap runs after main has returned
+  trap 'rm -f "${archive:?}"' EXIT
+  # a file, not a pipe: macOS tar stops at the end marker and git archive dies of SIGPIPE under pipefail
+  git -C "$ROOT" archive --format=tar -o "$archive" "$(git -C "$ROOT" write-tree)" || die "cannot make an archive of $ROOT (is it a git repository?)"
+  files="$(tar -tf "$archive" | grep -v '/$')" || die "cannot list the archive of $ROOT"
   stray="$(printf '%s\n' "$files" | grep -Ev "$(printf '%s' "$SHIPPED_PATHS" | paste -sd'|' -)" || true)"
   if [ -n "$stray" ]; then
     printf '%s\n' "$stray" | sed 's/^/  /' >&2

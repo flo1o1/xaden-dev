@@ -305,7 +305,7 @@ test_self_upgrade() {
   current="$(tr -d '[:space:]' <"$SCAFFOLD_ROOT/VERSION")"
   fake_release "$releases" 9.9.9
   export XADEN_RELEASES_URL="file://$releases" XADEN_HOME="$home"
-  mkdir -p "$source" && git -C "$SCAFFOLD_ROOT" archive "$(git -C "$SCAFFOLD_ROOT" write-tree)" | tar -x -C "$source"
+  mkdir -p "$source" && extract_tree "$SCAFFOLD_ROOT" "$(git -C "$SCAFFOLD_ROOT" write-tree)" "$source"
   "$source/scripts/install.sh" "$bin" >/dev/null
   rm -rf "$source"
   run_installed() { XRC=0; (cd "$WORKDIR" && "$bin/xaden" "$@") >"$XOUT" 2>&1 || XRC=$?; }
