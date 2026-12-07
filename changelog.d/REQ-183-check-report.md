@@ -1,0 +1,2 @@
+### Added
+- `xaden check --report` prints the `COMPLETION REPORT` block from the results of the run it just did: each check with its state, the quoted failing lines and the skipped checks with their reason. Every full run keeps its results in `xaden/last-check` under the git directory, and `xaden check --verify-report <file>` fails when a pasted report does not match that run or the run is older than the current commit or working tree. The rules tell assistants to paste the block instead of writing it (REQ-183, issue 149).

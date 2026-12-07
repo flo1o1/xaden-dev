@@ -49,6 +49,18 @@ instead: a warning in `advisory` and `changed-files`, a failure in `strict`.
 
 A project made by `xaden project create` never prints this line for what its stacks run.
 
+## The completion report comes from the run
+
+An assistant ends each task with a completion report (checks run, checks skipped, unresolved findings, acceptance evidence). The first two
+come from the tool, not from the assistant's wording (REQ-183): `xaden check --report` runs the full check and then prints the block from
+its results, one line per check with its state (passed, failed, warned, skipped), up to five quoted lines of each failing check and the
+reason of each skipped one. The assistant pastes it and fills in the findings and the evidence.
+
+Every full run keeps its results in `xaden/last-check` inside the repository's git directory, so nothing lands in the working tree and each
+worktree has its own. `xaden check --verify-report <file>` runs nothing and fails when the pasted block differs from that run (a check
+reported as passed that failed or never ran, a skipped check reported as run, a check left out) or when the run is older than the current
+commit or working tree. A stop hook of your assistant can run it.
+
 ## Make the gates blocking
 
 Four settings turn the checks from advice into a gate:
