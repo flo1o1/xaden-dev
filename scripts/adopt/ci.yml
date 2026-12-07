@@ -73,7 +73,9 @@ jobs:
           archive="shellcheck-v${SHELLCHECK_VERSION}.linux.x86_64.tar.xz"
           curl -fsSLO "https://github.com/koalaman/shellcheck/releases/download/v${SHELLCHECK_VERSION}/${archive}"
           echo "${SHELLCHECK_SHA256}  ${archive}" | sha256sum -c -
-          tar -xJf "$archive" && sudo install "shellcheck-v${SHELLCHECK_VERSION}/shellcheck" /usr/local/bin/shellcheck
+          # no sudo (REQ-187): a Forgejo runner image may have none; the tools go to a folder on the PATH of this job
+          mkdir -p "$RUNNER_TEMP/bin" && echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+          tar -xJf "$archive" && install "shellcheck-v${SHELLCHECK_VERSION}/shellcheck" "$RUNNER_TEMP/bin/shellcheck"
           # Every wheel is checked against the hashes in the lock file of the Xaden tree verified above.
           python -m venv "$RUNNER_TEMP/semgrep-venv"
           "$RUNNER_TEMP/semgrep-venv/bin/python" -m pip install --require-hashes --only-binary=:all: \
@@ -82,7 +84,7 @@ jobs:
           archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
           curl -fsSLO "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}"
           echo "${GITLEAKS_SHA256}  ${archive}" | sha256sum -c -
-          tar -xzf "$archive" gitleaks && sudo install gitleaks /usr/local/bin/gitleaks
+          tar -xzf "$archive" gitleaks && install gitleaks "$RUNNER_TEMP/bin/gitleaks"
       - name: Set up Node (if this is a Node project)
         if: hashFiles('package.json') != ''
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

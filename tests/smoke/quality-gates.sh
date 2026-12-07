@@ -408,6 +408,12 @@ test_ci_credentials() {
     assert "$(basename "$workflow"): checkout does not persist credentials" \
       test "$(grep -c 'uses: actions/checkout@' "$workflow")" = "$(grep -c 'persist-credentials: false' "$workflow")"
   done
+  # REQ-187: the generated workflows run on a Forgejo runner too: no sudo, the token header for the forge they run on
+  assert "adopted workflows install their tools without sudo" \
+    bash -c '! grep -n "sudo " "$1/scripts/adopt/ci.yml" "$1/scripts/adopt/settings-gate.yml" | grep -v "# no sudo"' _ "$SCAFFOLD_ROOT"
+  # shellcheck disable=SC2016 # the pattern names a literal ${GITHUB_SERVER_URL} in the workflow
+  assert "the settings workflow sends the token header to the forge it runs on" \
+    grep -q 'http\.\${GITHUB_SERVER_URL}/\.extraheader' "$SCAFFOLD_ROOT/scripts/adopt/settings-gate.yml"
   # REQ-106: a tag archive unpacks into xaden-dev-<version>, the repository name, not xaden-<version>
   assert "adopted ci.yml enters the folder the tag archive unpacks into" \
     test "$(grep -c 'RUNNER_TEMP/xaden-[$]{' "$SCAFFOLD_ROOT/scripts/adopt/ci.yml")" = 0

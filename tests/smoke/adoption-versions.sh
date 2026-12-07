@@ -543,6 +543,13 @@ test_pin_offers_ci_candidate() {
   SCAFFOLD_ROOT="$SCAFFOLD_ROOT" bash -c 'source "$1"; ci_candidate "$2" "$SCAFFOLD_ROOT" 9.9.8 abc' _ "$WORKDIR/fetch-functions.sh" "$upgraded" >"$XOUT" 2>&1 || XRC=$?
   assert "REQ-129 under signed-only the warning names the fresh runner's refusal" grep -q 'no matching signature on record' "$XOUT"
   assert "REQ-129 the warning does not fail pin" test "$XRC" -eq 0
+  # REQ-187 the candidates keep the runner label the team chose; a label that is not plain falls back to ubuntu-latest
+  sed -i.bak 's/^    runs-on: .*/    runs-on: own-runner/' "$upgraded/.github/workflows/xaden.yml" && rm -f "$upgraded/.github/workflows/xaden.yml.bak"
+  SCAFFOLD_ROOT="$SCAFFOLD_ROOT" bash -c 'source "$1"; ci_candidate "$2" "$SCAFFOLD_ROOT" 9.9.8 abc; settings_candidate "$2" "$SCAFFOLD_ROOT" 9.9.8' _ "$WORKDIR/fetch-functions.sh" "$upgraded" >"$XOUT" 2>&1
+  assert "REQ-187 the workflow candidate keeps the runner label" grep -qx '    runs-on: own-runner' "$upgraded/.github/workflows/xaden.yml-dist"
+  assert "REQ-187 the settings candidate takes the label of the main workflow" grep -qx '    runs-on: own-runner' "$upgraded/.github/workflows/xaden-settings.yml-dist"
+  assert "REQ-187 a label that is not plain becomes ubuntu-latest" env SCAFFOLD_ROOT="$SCAFFOLD_ROOT" bash -c 'source "$1"; printf "    runs-on: \${{ x }}\n" >"$2"; [ "$(runner_label "$2")" = ubuntu-latest ]' _ "$WORKDIR/fetch-functions.sh" "$WORKDIR/odd-label.yml"
+  rm -f "$upgraded/.github/workflows/xaden.yml-dist" "$upgraded/.github/workflows/xaden-settings.yml-dist"
 }
 
 test_versions_and_downloads
