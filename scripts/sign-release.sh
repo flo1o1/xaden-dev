@@ -25,7 +25,7 @@ main() {
   git -C "$ROOT" rev-parse -q --verify "refs/tags/v$version" >/dev/null || die "tag v$version does not exist"
   STAGING="$(mktemp -d)" # global: the EXIT trap runs after main has returned, when a local would be gone
   trap 'rm -rf "${STAGING:?}"' EXIT
-  git -C "$ROOT" archive "v$version" | tar -x -C "$STAGING"
+  extract_tree "$ROOT" "v$version" "$STAGING"
   out="$ROOT/dist"
   mkdir -p "$out"
   # two lines (REQ-147): version 1 first, which a Xaden from before mode1 reads, then mode1; the one signature covers both

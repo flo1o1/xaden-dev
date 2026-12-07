@@ -244,7 +244,7 @@ record_baselines() {
 scratch_copy() {
   local dir=$1
   if has_commits; then
-    git -C "$ADOPT_REPO" archive HEAD | tar -x -C "$dir"
+    extract_tree "$ADOPT_REPO" HEAD "$dir"
   else
     (cd "$ADOPT_REPO" && tar --exclude=./.git -cf - .) | tar -x -C "$dir"
   fi
