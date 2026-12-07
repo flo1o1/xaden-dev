@@ -257,6 +257,16 @@ test_delegated_checks() {
   assert "REQ-184 a running job is pending" bash -c "cd '$DEMO' && PATH='$fakes:$PATH' FAKE_GH_JOB=/in_progress env -u CI '$DEMO_TOOLS/check.sh' 2>&1 | grep -q 'DELEGATED: e2e (CI job xaden: pending)'"
   assert "REQ-184 without gh the state is not verified" bash -c "cd '$DEMO' && PATH='$nogh' env -u CI '$DEMO_TOOLS/check.sh' 2>&1 | grep -q 'DELEGATED: e2e (CI job xaden: not verified (gh not available))'"
   assert "REQ-184 in CI the job runs alongside" bash -c "cd '$DEMO' && CI=true '$DEMO_TOOLS/check.sh' 2>&1 | grep -q 'DELEGATED: e2e (CI job xaden: runs in this CI)'"
+  # REQ-188 on Forgejo, tea reads the combined commit status; the context is "<workflow> / <job> (<event>)"
+  # shellcheck disable=SC2016 # the fake tea script is written literally; its variables expand when it runs
+  printf '#!/bin/sh\n[ -z "$FAKE_TEA_FAIL" ] || exit 1\nprintf %%s "{\\"state\\":\\"x\\",\\"statuses\\":[{\\"id\\":1,\\"status\\":\\"${FAKE_TEA_STATE:-success}\\",\\"context\\":\\"xaden / xaden (pull_request)\\",\\"creator\\":{\\"login\\":\\"a\\"}}]}"\n' >"$fakes/tea"
+  chmod +x "$fakes/tea"
+  printf 'forge = forgejo\n' >>"$conf"
+  assert "REQ-188 on Forgejo a passed job is read with tea" bash -c "cd '$DEMO' && PATH='$fakes:$PATH' env -u CI '$DEMO_TOOLS/check.sh' 2>&1 | grep -q 'DELEGATED: e2e (CI job xaden: passed)'"
+  assert "REQ-188 a failed status is named" bash -c "cd '$DEMO' && PATH='$fakes:$PATH' FAKE_TEA_STATE=failure env -u CI '$DEMO_TOOLS/check.sh' 2>&1 | grep -q 'DELEGATED: e2e (CI job xaden: failed)'"
+  assert "REQ-188 tea that cannot read is not verified" bash -c "cd '$DEMO' && PATH='$fakes:$PATH' FAKE_TEA_FAIL=1 env -u CI '$DEMO_TOOLS/check.sh' 2>&1 | grep -q 'DELEGATED: e2e (CI job xaden: not verified (tea could not read the statuses))'"
+  assert "REQ-188 without tea the state is not verified" bash -c "cd '$DEMO' && PATH='$(path_without tea)' env -u CI '$DEMO_TOOLS/check.sh' 2>&1 | grep -q 'DELEGATED: e2e (CI job xaden: not verified (tea not available))'"
+  edit_file "$conf" '/^forge = forgejo$/d'
   edit_file "$conf" 's/^delegate.e2e = ci:xaden$/delegate.e2e = ci:nosuch/'
   assert_fails_with "REQ-184 a missing CI job fails the strict run" "no workflow under .github/workflows or .forgejo/workflows has" \
     bash -c "cd '$DEMO' && PATH='$nogh' env -u CI '$DEMO_TOOLS/check.sh' --strict"

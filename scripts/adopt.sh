@@ -342,12 +342,18 @@ apply_plan() {
   offer_pull_request "$worktree"
 }
 
-# offer_pull_request <worktree>: pushing sends code out, so it is a question, never a default.
+# offer_pull_request <worktree>: pushing sends code out, so it is a question, never a default. GitHub uses gh, Forgejo tea (REQ-188).
 offer_pull_request() {
-  has_command gh && has_terminal && git -C "$1" remote get-url origin >/dev/null 2>&1 || return 0
-  if ask "Push $ADOPT_BRANCH to origin and open a pull request now?"; then
+  local tool=gh
+  [ "$(project_forge "$1")" = github ] || tool=tea
+  has_command "$tool" && has_terminal && git -C "$1" remote get-url origin >/dev/null 2>&1 || return 0
+  if ask "Push $ADOPT_BRANCH to origin and open a pull request with $tool now?"; then
     git -C "$1" push -u origin "$ADOPT_BRANCH"
-    (cd "$1" && gh pr create --base "$ADOPT_DEFAULT_BRANCH" --fill)
+    if [ "$tool" = tea ]; then
+      (cd "$1" && tea pr create --base "$ADOPT_DEFAULT_BRANCH" --head "$ADOPT_BRANCH" --title "chore: adopt Xaden $(running_version)")
+    else
+      (cd "$1" && gh pr create --base "$ADOPT_DEFAULT_BRANCH" --fill)
+    fi
   fi
 }
 
