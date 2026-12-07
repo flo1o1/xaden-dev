@@ -237,7 +237,7 @@ run_steps() {
     commit_step "$dir" "chore: run Xaden's checks from the husky hooks"
   fi
   case "$SCAN_CI" in
-    github-actions | none)
+    github-actions | forgejo-actions | none)
       if [ "$ADOPT_CI" = 1 ]; then
         apply_ci "$dir"
         commit_step "$dir" "ci: run Xaden's checks in a separate workflow"

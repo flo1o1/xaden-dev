@@ -13,7 +13,7 @@ SCAN_SECURITY=""      # command that runs the Python security linter, or empty
 SCAN_FOUND_TOOLS=""   # tools found without a command to run them: "eslint (no lint script)"
 SCAN_GAPS=""          # kinds that are missing: test lint typecheck audit security
 SCAN_HOOKS=""         # husky pre-commit lefthook plain, or "unsupported: <name>"
-SCAN_CI=""            # github-actions none, or "unsupported: <name>"
+SCAN_CI=""            # github-actions, forgejo-actions, none, or "unsupported: <name>"
 SCAN_CONVENTION=""    # conventional or other
 SCAN_CONVENTION_EVIDENCE=""  # why: "3 of 3 subjects", "no history" or "chosen with --commit-convention"
 SCAN_AGENTS=0
@@ -190,7 +190,8 @@ scan_hooks() {
 # scan_ci <repo>: the CI system, or "unsupported: <name>".
 scan_ci() {
   local repo=$1
-  if ls "$repo"/.github/workflows/*.y*ml >/dev/null 2>&1; then SCAN_CI=github-actions
+  if ls "$repo"/.forgejo/workflows/*.y*ml >/dev/null 2>&1; then SCAN_CI=forgejo-actions # REQ-186
+  elif ls "$repo"/.github/workflows/*.y*ml >/dev/null 2>&1; then SCAN_CI=github-actions
   elif repo_has "$repo" .gitlab-ci.yml; then SCAN_CI="unsupported: GitLab CI"
   elif repo_has "$repo" Jenkinsfile; then SCAN_CI="unsupported: Jenkins"
   elif repo_has "$repo" .circleci; then SCAN_CI="unsupported: CircleCI"

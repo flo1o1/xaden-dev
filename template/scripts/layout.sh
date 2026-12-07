@@ -75,6 +75,43 @@ project_mode() {
   case " $CHECK_MODES " in *" $mode "*) printf '%s' "$mode" ;; *) die "xaden/xaden.conf: mode must be one of: $CHECK_MODES (got: $mode)" ;; esac
 }
 
+# remote_host <url>: the host of a git remote URL, empty for a local path or file:// URL.
+remote_host() {
+  local host
+  case "$1" in
+    file://* | /* | ./* | ../*) return 0 ;;
+    *://*) host="${1#*://}"; host="${host#*@}"; host="${host%%[:/]*}" ;;
+    *@*:*) host="${1#*@}"; host="${host%%:*}" ;;
+    *:*) host="${1%%:*}" ;;
+    *) return 0 ;;
+  esac
+  printf '%s' "$host"
+}
+
+# project_forge <project-root>: github or forgejo (REQ-186). The key forge in xaden.conf wins; otherwise the host of
+# origin decides: github.com is github, any other host forgejo, and no origin or a local one github.
+project_forge() {
+  local forge host
+  forge="$(conf_get "$1/$TEAM_DIR_NAME/$CONF_NAME" forge)"
+  case "$forge" in
+    github | forgejo) printf '%s' "$forge"; return 0 ;;
+    "") ;;
+    *) die "xaden/xaden.conf: forge must be github or forgejo (got: $forge)" ;;
+  esac
+  host="$(remote_host "$(git -C "$1" remote get-url origin 2>/dev/null || true)")"
+  case "$host" in "" | github.com | *.github.com) printf github ;; *) printf forgejo ;; esac
+}
+
+# ci_workflow_dir <project-root>: the folder of Xaden's CI workflows: where xaden.yml is already, otherwise where the
+# forge reads workflows (REQ-186). Forgejo reads .forgejo/workflows, and .github/workflows only when that is missing.
+ci_workflow_dir() {
+  local dir
+  for dir in .forgejo/workflows .github/workflows; do
+    if [ -f "$1/$dir/xaden.yml" ]; then printf '%s' "$dir"; return 0; fi
+  done
+  if [ "$(project_forge "$1")" = forgejo ]; then printf .forgejo/workflows; else printf .github/workflows; fi
+}
+
 # The ways to work on a change (REQ-182): a worktree per change, or one branch at a time in the checkout.
 WORKFLOWS="worktrees branches"
 

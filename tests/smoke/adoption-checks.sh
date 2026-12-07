@@ -260,6 +260,9 @@ test_scope_of_changed_files() {
   pull_request "ci: skip the check" "mkdir -p .github/workflows && printf 'name: x\\n' >.github/workflows/xaden-settings.yml"
   trusted_run
   assert "REQ-160 a pull request that edits the settings workflow is reported" grep -q 'xaden-settings.yml differs from the merge base' "$XOUT"
+  pull_request "ci: a Forgejo workflow" "mkdir -p .forgejo/workflows && printf 'name: x\\n' >.forgejo/workflows/xaden.yml"
+  trusted_run
+  assert "REQ-186 a pull request that adds .forgejo/workflows/xaden.yml is reported and fails" bash -c 'test "$1" -ne 0 && grep -q ".forgejo/workflows/xaden.yml differs from the merge base" "$2"' _ "$XRC" "$XOUT"
   pull_request "chore: drop the settings" "git rm -q xaden/xaden.conf"
   trusted_run
   assert "REQ-160 a pull request that removes xaden.conf fails" test "$XRC" -ne 0
