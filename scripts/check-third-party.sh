@@ -28,7 +28,7 @@ tool_names() {
 bad=0
 while IFS= read -r tool; do
   # a name alone is not enough: the same line needs a link and a license
-  if ! grep -iF -- "$tool" "$FILE" | grep -i 'https://' | grep -Eqi "$LICENSE_WORD"; then
+  if ! grep -Eqi "$LICENSE_WORD" < <(grep -iF -- "$tool" "$FILE" | grep -i 'https://'); then
     warn "THIRD-PARTY.md has no line with a link and a license for: $tool"
     bad=1
   fi
