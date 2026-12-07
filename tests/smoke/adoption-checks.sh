@@ -273,6 +273,9 @@ test_scope_of_changed_files() {
   assert "REQ-160 the settings workflow never names the head of the pull request" bash -c '! grep -q "pull_request.head" "$1" && ! grep -Eq "^[[:space:]]+ref:" "$1"' _ "$gate"
   assert "REQ-160 the settings workflow can only read" bash -c 'grep -q "^  contents: read" "$1" && ! grep -Eq "write" "$1"' _ "$gate"
   assert "REQ-160 the settings workflow verifies the pinned tree like the main one" bash -c 'for f in "$1/scripts/adopt/ci.yml" "$1/scripts/adopt/settings-gate.yml"; do grep -q "does not match the checksum in xaden/xaden.conf" "$f" && grep -q "find . ! -type f ! -type d" "$f" || exit 1; done' _ "$SCAFFOLD_ROOT"
+  # REQ-177 a newer event of a pull request cancels the older run; a push to the default branch has a group of its own
+  assert "REQ-177 both generated workflows group runs by workflow and pull request, else by commit" bash -c 'for f in "$1/scripts/adopt/ci.yml" "$1/scripts/adopt/settings-gate.yml"; do grep -qF "group: \${{ github.workflow }}-\${{ github.event.pull_request.number || github.sha }}" "$f" || exit 1; done' _ "$SCAFFOLD_ROOT"
+  assert "REQ-177 both generated workflows cancel only for pull request events" bash -c 'for f in "$1/scripts/adopt/ci.yml" "$1/scripts/adopt/settings-gate.yml"; do grep -qF "cancel-in-progress: \${{ github.event_name == '"'"'pull_request'"'"' || github.event_name == '"'"'pull_request_target'"'"' }}" "$f" || exit 1; done' _ "$SCAFFOLD_ROOT"
   # REQ-154 a changed missing-tools line is an approval point like mode
   printf 'missing-tools = fail\n' >>"$conf"
   git -C "$worktree" -c core.hooksPath=/dev/null commit -q -n -am "chore: require the tools"
