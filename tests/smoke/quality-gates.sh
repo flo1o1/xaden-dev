@@ -240,6 +240,31 @@ test_completion_report() {
   edit_file "$conf" '/^check.boom = /d'
 }
 
+# REQ-184 a delegated check names a CI job, shows its state for HEAD and never counts as passed
+test_delegated_checks() {
+  local conf="$DEMO/xaden/xaden.conf" fakes="$WORKDIR/fake-gh" nogh
+  mkdir -p "$fakes"
+  # shellcheck disable=SC2016 # the fake gh script is written literally; its variables expand when it runs
+  printf '#!/bin/sh\ncase "$1 $2" in "run list") echo 11 ;; "run view") echo "${FAKE_GH_JOB:-success/completed}" ;; esac\n' >"$fakes/gh"
+  chmod +x "$fakes/gh"
+  nogh="$(path_without gh)"
+  printf 'delegate.e2e = ci:xaden\n' >>"$conf"
+  bash -c "cd '$DEMO' && PATH='$fakes:$PATH' env -u CI '$DEMO_TOOLS/check.sh' --report" >"$WORKDIR/delegated.out" 2>&1 || true
+  assert "REQ-184 a delegated check shows the job's result for HEAD" grep -q '^DELEGATED: e2e (CI job xaden: passed)$' "$WORKDIR/delegated.out"
+  # shellcheck disable=SC2016 # the program is single-quoted on purpose: $1 is its argument
+  assert "REQ-184 the report lists it apart, never as passed" bash -c 'grep -q "^Checks delegated:$" "$1" && grep -q "^  delegated: e2e (CI job xaden: passed)$" "$1" && ! grep -q "^  passed: e2e" "$1"' _ "$WORKDIR/delegated.out"
+  assert "REQ-184 a failed job is named" bash -c "cd '$DEMO' && PATH='$fakes:$PATH' FAKE_GH_JOB=failure/completed env -u CI '$DEMO_TOOLS/check.sh' 2>&1 | grep -q 'DELEGATED: e2e (CI job xaden: failed)'"
+  assert "REQ-184 a running job is pending" bash -c "cd '$DEMO' && PATH='$fakes:$PATH' FAKE_GH_JOB=/in_progress env -u CI '$DEMO_TOOLS/check.sh' 2>&1 | grep -q 'DELEGATED: e2e (CI job xaden: pending)'"
+  assert "REQ-184 without gh the state is not verified" bash -c "cd '$DEMO' && PATH='$nogh' env -u CI '$DEMO_TOOLS/check.sh' 2>&1 | grep -q 'DELEGATED: e2e (CI job xaden: not verified (gh not available))'"
+  assert "REQ-184 in CI the job runs alongside" bash -c "cd '$DEMO' && CI=true '$DEMO_TOOLS/check.sh' 2>&1 | grep -q 'DELEGATED: e2e (CI job xaden: runs in this CI)'"
+  edit_file "$conf" 's/^delegate.e2e = ci:xaden$/delegate.e2e = ci:nosuch/'
+  assert_fails_with "REQ-184 a missing CI job fails the strict run" "no workflow under .github/workflows or .forgejo/workflows has" \
+    bash -c "cd '$DEMO' && PATH='$nogh' env -u CI '$DEMO_TOOLS/check.sh' --strict"
+  edit_file "$conf" 's/^delegate.e2e = ci:nosuch$/delegate.e2e = docker:run/'
+  assert_fails_with "REQ-184 another form is refused" "must be ci:<job-id>" bash -c "cd '$DEMO' && PATH='$nogh' '$DEMO_TOOLS/check.sh'"
+  edit_file "$conf" '/^delegate.e2e = /d'
+}
+
 # REQ-014: checkers get exactly the matching tracked files, chosen in one pass over the list.
 test_file_selection() {
   local repo="$WORKDIR/selection"
@@ -600,6 +625,7 @@ test_generated_project
 test_commit_bypasses
 test_missing_tools
 test_completion_report
+test_delegated_checks
 test_file_selection
 test_staged_checks
 test_staged_snapshot

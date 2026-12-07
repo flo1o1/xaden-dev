@@ -175,6 +175,7 @@ check_mapped_commands() {
   if [ -z "$expected" ] && ! grep -q '^expect' "$conf"; then expected="$(detected_kinds | tr ' ' ',')"; fi
   for kind in $(printf '%s' "$expected" | tr ',' ' '); do
     [ -z "$(conf_get "$conf" "check.$kind")" ] || continue
+    [ -z "$(conf_get "$conf" "delegate.$kind")" ] || continue # REQ-184 runs in CI, reported by check_delegated
     if [ "$mode" = "strict" ]; then
       warn "gap: no '$kind' check is configured (check.$kind in xaden/xaden.conf)"
       check_failed "gap: no '$kind' check"
@@ -201,6 +202,7 @@ report_not_covered() {
   while read -r kind tool; do
     [ -n "$kind" ] || continue
     [ -z "$(conf_get "$conf" "check.$kind")" ] || continue
+    [ -z "$(conf_get "$conf" "delegate.$kind")" ] || continue
     if grep -q ",$kind," <<<",$(conf_get "$conf" expect),"; then continue; fi
     printf 'NOT COVERED: %s; Xaden knows it for this stack. Map it with check.%s in xaden/xaden.conf (see "What Xaden checks")\n' "$tool" "$kind"
     printed=1
@@ -210,11 +212,65 @@ report_not_covered() {
 }
 
 # check_stacks: a project runs its own commands (REQ-069); stacks/common.sh checks the workflows.
+# delegated_job_exists <job-id>: true when a workflow under .github/workflows or .forgejo/workflows has the job (REQ-184).
+delegated_job_exists() {
+  local file
+  for file in "$ROOT"/.github/workflows/*.y*ml "$ROOT"/.forgejo/workflows/*.y*ml; do
+    [ -f "$file" ] || continue
+    awk -v job="$1" '/^jobs:/ { in_jobs = 1; next } /^[^[:space:]#]/ { in_jobs = 0 }
+      in_jobs && $0 ~ ("^  " job ":[[:space:]]*(#.*)?$") { found = 1 } END { exit !found }' "$file" && return 0
+  done
+  return 1
+}
+
+# delegated_job_state <job-id>: what this machine can tell about the job's result for HEAD (REQ-184). A job
+# is matched by its id or a name equal to it (a matrix job: "<id> (...)").
+delegated_job_state() {
+  local job=$1 commit runs id results=""
+  if [ -n "${CI:-}" ]; then printf 'runs in this CI'; return 0; fi
+  has_command gh || { printf 'not verified (gh not available)'; return 0; }
+  commit="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)" || { printf 'not verified (no commit)'; return 0; }
+  runs="$(cd "$ROOT" && gh run list --commit "$commit" --json databaseId --jq '.[].databaseId' 2>/dev/null)" ||
+    { printf 'not verified (gh could not read the runs)'; return 0; }
+  for id in $runs; do
+    results="$results$(cd "$ROOT" && gh run view "$id" --json jobs \
+      --jq ".jobs[] | select(.name == \"$job\" or (.name | startswith(\"$job (\"))) | (.conclusion // \"\") + \"/\" + .status" 2>/dev/null)"$'\n'
+  done
+  # one "<conclusion>/<status>" line per run of the job
+  if ! grep -q / <<<"$results"; then printf 'not run for this commit'
+  elif grep -qE '^(failure|cancelled|timed_out|action_required|startup_failure)/' <<<"$results"; then printf 'failed'
+  elif grep -qE '/' <<<"$(grep -v '/completed$' <<<"$results")"; then printf 'pending'
+  elif grep -q / <<<"$(grep -v '^success/' <<<"$results")"; then printf 'not passed (skipped or neutral)'
+  else printf 'passed'
+  fi
+}
+
+# check_delegated: the checks a project runs only in its CI (delegate.<kind> = ci:<job-id>); never counted as passed (REQ-184).
+check_delegated() {
+  local conf="$TEAM_DIR/$CONF_NAME" key kind value job state
+  while IFS= read -r key; do
+    kind="${key#delegate.}"
+    value="$(conf_get "$conf" "$key")"
+    [[ "$kind" =~ ^[a-z][a-z0-9-]*$ ]] || die "xaden.conf: invalid delegated check '$kind'"
+    [[ "$value" =~ ^ci:[A-Za-z0-9_-]+$ ]] || die "xaden.conf: $key = '$value' must be ci:<job-id>, the id of a job in the project's workflows"
+    job="${value#ci:}"
+    if ! delegated_job_exists "$job"; then
+      warn "delegated: $kind names the CI job '$job', which no workflow under .github/workflows or .forgejo/workflows has"
+      if [ "$STRICT" = 1 ] || [ -n "${CI:-}" ] || [ "$(project_mode "$ROOT")" = strict ]; then check_failed "delegated: $kind (CI job $job missing)"; fi
+      continue
+    fi
+    state="$(delegated_job_state "$job")"
+    echo "DELEGATED: $kind (CI job $job: $state)"
+    record_check delegated "$kind (CI job $job: $state)"
+  done < <(conf_keys "$conf" "delegate.")
+}
+
 check_stacks() {
   # shellcheck disable=SC1091 # discovered at runtime
   source "$SCRIPTS/stacks/common.sh"
   stack_check "$MODE"
   check_mapped_commands
+  [ "$MODE" != "full" ] || check_delegated
 }
 
 # show_tips: optional tools that fit this project (REQ-051); full run only, result unchanged.

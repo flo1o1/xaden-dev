@@ -1,0 +1,2 @@
+### Added
+- A check that can only run in the project's own CI is declared with `delegate.<kind> = ci:<job-id>` in `xaden/xaden.conf`. `xaden check` reports it as `DELEGATED` with the state of that job for the current commit (read with `gh`; `runs in this CI` in CI; `not verified` without `gh`) and never counts it as passed; a job that no workflow has fails the check in strict mode and in CI. `xaden check --report` lists delegated checks in their own section, and `delegate.*` is a controlled setting (REQ-184, issue 153).

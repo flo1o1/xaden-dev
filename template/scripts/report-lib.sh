@@ -8,7 +8,7 @@
 #   head <commit>          the HEAD the run checked
 #   tree <hash>            working_tree_state at the end of the run
 #   time <UTC timestamp>
-#   <state> <label> <reason>   state: passed, failed, warned or skipped; reason only for skipped
+#   <state> <label> <reason>   state: passed, failed, warned, skipped or delegated (REQ-184); reason only for skipped
 #   	> <line>                 up to five lines of a failing or warned check's output
 
 # check_record_file: where the last full run is kept; empty outside a git repository.
@@ -35,7 +35,7 @@ save_check_record() {
 
 # recorded_states <record>: "state: label" for each check of a record, sorted.
 recorded_states() {
-  awk -F '\t' '$1 ~ /^(passed|failed|warned|skipped)$/ { print $1 ": " $2 }' "$1" | LC_ALL=C sort -u
+  awk -F '\t' '$1 ~ /^(passed|failed|warned|skipped|delegated)$/ { print $1 ": " $2 }' "$1" | LC_ALL=C sort -u
 }
 
 # print_completion_report <record>: the COMPLETION REPORT block of AGENTS.md §5 (docs/rules/checks.md).
@@ -45,11 +45,13 @@ print_completion_report() {
     $1 == "time" { time = $2 }
     $1 ~ /^(passed|failed|warned)$/ { run = run "  " $1 ": " $2 "\n"; last = "run"; next }
     $1 == "skipped" { skipped = skipped "  skipped: " $2 " — " $3 "\n"; last = "skipped"; next }
+    $1 == "delegated" { delegated = delegated "  delegated: " $2 "\n"; last = "delegated"; next }
     /^\t> / && last == "run" { run = run "    " substr($0, 2) "\n" }
     END {
       printf "COMPLETION REPORT\n"
       printf "Checks run:          xaden check (%s, %s)\n%s", head, time, run
       if (skipped == "") printf "Checks skipped:      none\n"; else printf "Checks skipped:\n%s", skipped
+      if (delegated != "") printf "Checks delegated:\n%s", delegated
       printf "Unresolved findings: <finding — where, why open; or: none>\n"
       printf "Acceptance evidence: <REQ-nnn — test name or command output that shows it is met>\n"
     }' "$1"
@@ -67,7 +69,7 @@ verify_completion_report() {
     die "the last run of xaden check is older than the current commit or working tree; run: xaden check --report"
   fi
   expected="$(recorded_states "$record")"
-  pasted="$(awk '/^  (passed|failed|warned|skipped): / { line = substr($0, 3); sub(/ — .*$/, "", line); sub(/[ \t]+$/, "", line); print line }' "$report" | LC_ALL=C sort -u)"
+  pasted="$(awk '/^  (passed|failed|warned|skipped|delegated): / { line = substr($0, 3); sub(/ — .*$/, "", line); sub(/[ \t]+$/, "", line); print line }' "$report" | LC_ALL=C sort -u)"
   if [ "$expected" != "$pasted" ]; then
     warn "the report does not match the last run of xaden check:"
     diff <(printf '%s\n' "$expected") <(printf '%s\n' "$pasted") | sed -n 's/^< /  last run:  /p; s/^> /  report:    /p' >&2

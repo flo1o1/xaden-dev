@@ -61,6 +61,25 @@ worktree has its own. `xaden check --verify-report <file>` runs nothing and fail
 reported as passed that failed or never ran, a skipped check reported as run, a check left out) or when the run is older than the current
 commit or working tree. A stop hook of your assistant can run it.
 
+## A check that runs only in CI
+
+Some checks cannot run on the host: the dependencies live in a container image, or the tests need hardware. Instead of leaving a gap or
+mapping a command that works on one machine only, delegate the check to a job of your own CI (REQ-184):
+
+```
+delegate.e2e = ci:integration
+```
+
+`xaden check` then reports `DELEGATED: e2e (CI job integration: <state>)` and never counts it as passed. The job id must be a job in a
+workflow under `.github/workflows/` or `.forgejo/workflows/`; a missing one fails the check in `strict` mode, with `--strict` and in CI,
+and warns otherwise. The state is what this machine can tell for the current commit: with `gh` it is the job's result (`passed`,
+`failed`, `pending`, `not run for this commit`), without `gh` it is `not verified`, and in CI it is `runs in this CI`, because the job
+runs alongside. `xaden check --report` lists delegated checks in their own section. A delegated kind closes the gap of `expect`.
+
+Only a required status check guards the merge: add the job to the branch protection (or the ruleset). A private GitHub repository on
+the free plan has no branch protection; there the state in the report is the only evidence. Changing a `delegate.*` line is reviewed
+like any other check setting.
+
 ## Make the gates blocking
 
 Four settings turn the checks from advice into a gate:
