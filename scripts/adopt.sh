@@ -280,7 +280,7 @@ scratch_copy() {
   if has_commits; then
     extract_tree "$ADOPT_REPO" HEAD "$dir"
   else
-    (cd "$ADOPT_REPO" && tar --exclude=./.git -cf - .) | tar -x -C "$dir"
+    copy_files "$ADOPT_REPO" "$dir" --exclude=./.git .
   fi
   git -C "$dir" init -q -b scratch
   # no background gc: it can still write into .git/objects when the plan deletes the copy (Linux)

@@ -58,6 +58,11 @@ test_adopt_without_repository() {
   assert "REQ-163 --init sets up the repository without a question or a terminal" bash -c 'test "$1" -eq 0 && test -d "$2/.git" && ! grep -q "Set up a Git repository" "$3"' _ "$XRC" "$dir" "$XOUT"
 
   fresh_folder
+  git -C "$dir" init -q -b main
+  x_in "$dir" project adopt --plan
+  assert "REQ-067 --plan in a repository without a commit copies its working tree" bash -c 'test "$1" -eq 0 && grep -q "xaden/xaden.conf" "$2" && test ! -e "$3/xaden"' _ "$XRC" "$XOUT" "$dir"
+
+  fresh_folder
   HOME="$dir" x_answers y "$dir" project adopt --init --yes
   assert "REQ-163 the home folder gets no repository" bash -c 'test "$1" -ne 0 && test ! -e "$2/.git"' _ "$XRC" "$dir"
 

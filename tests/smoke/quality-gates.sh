@@ -444,7 +444,7 @@ test_ci_credentials() {
 test_maintainer_hooks() {
   local clone="$WORKDIR/scaffold-clone" remote="$WORKDIR/scaffold-remote.git" worktree="$WORKDIR/scaffold-clone-wt" long
   mkdir -p "$clone"
-  (cd "$SCAFFOLD_ROOT" && tar -cf - .githooks scripts template xaden) | tar -x -C "$clone"
+  copy_files "$SCAFFOLD_ROOT" "$clone" .githooks scripts template xaden
   git -C "$clone" init -q -b main
   "$clone/scripts/setup.sh" >/dev/null 2>&1 || true # the tool report may be INCOMPLETE here; the hooks path is what counts
   assert "setup sets core.hooksPath to .githooks" test "$(git -C "$clone" config core.hooksPath)" = ".githooks"
