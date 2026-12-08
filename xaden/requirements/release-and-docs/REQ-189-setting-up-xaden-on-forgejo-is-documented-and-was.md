@@ -19,5 +19,5 @@ A team on a self-hosted Forgejo can follow the guide to the same protection as o
 - Given "Add Xaden to a repository", then a section "On Forgejo" covers the `forge` key, the runner label in `runs-on`, enabling Actions and a runner, branch protection with the status checks `xaden` and `settings`, CODEOWNERS and `tea login`.
 - Given a self-hosted instance, then the guide names what the runner needs from outside: the Xaden release, the shellcheck and gitleaks releases and the action mirror (data.forgejo.org or the instance's own `DEFAULT_ACTIONS_URL`).
 - Given "What Xaden checks", then it no longer says that `xaden.yml` is not ported.
-- Given decision 0003, then it records the findings behind REQ-186 to REQ-188 and the result of one run on a self-hosted Forgejo instance with its own runner: adopt, a pull request with both checks green, a changed setting red, and green again after a second account adds the label.
+- Given decision 0003, then it records the findings behind REQ-186 to REQ-188 and the result of one run on a self-hosted Forgejo instance with its own runner: adopt, a pull request with both checks green, a changed setting red, and green again after the author adds the label (REQ-190).
 - Given that run has not happened, then REQ-186 to REQ-189 stay `status: in-progress`.
