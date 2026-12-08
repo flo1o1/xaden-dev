@@ -1,2 +1,0 @@
-### Changed
-- The kickoff prompt looks for a fixed stack first (source code, a dependency file, a framework layout, mapped checks) and asks you to confirm it. With a fixed stack it records the stack as found, describes the architecture as it is, never proposes a stack or creates a skeleton, adds a preset only when you ask, and names the skipped steps in its completion report. An optional context file is read first as your input (REQ-180, issue 151).
