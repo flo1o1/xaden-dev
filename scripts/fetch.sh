@@ -33,7 +33,7 @@ FIRST_SIGNED_VERSION=0.3.0
 if [ "${XADEN_TEST_MODE:-0}" = "1" ]; then FIRST_SIGNED_VERSION="${XADEN_FIRST_SIGNED_VERSION:-$FIRST_SIGNED_VERSION}"; fi
 SIGNATURE_NAMESPACE="xaden-release"
 SIGNER_PRINCIPAL="release@xaden.dev"
-LATEST_URL="${XADEN_LATEST_URL:-https://api.github.com/repos/flo1o1/xaden-dev/releases/latest}"
+LATEST_URL="${XADEN_LATEST_URL:-https://github.com/flo1o1/xaden-dev/releases/latest}"
 
 # release_url <version>: where a release archive comes from.
 release_url() { printf '%s/v%s.tar.gz' "$RELEASES_URL" "$1"; }
@@ -251,9 +251,10 @@ fetch_main() {
   ok "Xaden $version is installed in $(versions_dir)/$version (checksum verified)"
 }
 
-# latest_version: asks the release API for the newest version (after the person agreed).
+# latest_version: reads the newest version from the releases/latest redirect to .../tag/v<version> (after the
+# person agreed). The web redirect avoids the API limit of 60 calls per hour per IP address (REQ-191).
 latest_version() {
-  curl -fsSL "$LATEST_URL" | sed -n 's/.*"tag_name": *"v\{0,1\}\([0-9][0-9.]*\)".*/\1/p' | head -n 1
+  curl -fsLI -o /dev/null -w '%{url_effective}' "$LATEST_URL" | sed -n 's|.*/v\{0,1\}\([0-9][0-9.]*\)$|\1|p'
 }
 
 # changelog_between <changelog> <from> <to>: the entries of versions after <from> up to <to>.
@@ -350,8 +351,8 @@ pin_main() {
       exit "$EXIT_NO_TERMINAL"
     fi
     ask "Look up the newest Xaden release on github.com? Nothing else is sent." || { echo "Nothing was looked up."; exit 1; }
-    target="$(latest_version)"
-    [ -n "$target" ] || die "could not read the newest version from $LATEST_URL"
+    target="$(latest_version)" || target=""
+    [ -n "$target" ] || die "could not read the newest version from $LATEST_URL; GitHub may limit lookups from your network, try again in an hour"
     if [ "$check_only" = 1 ]; then
       if [ "$target" = "$pinned" ]; then ok "project pins Xaden $pinned, the newest release"; else info "project pins Xaden $pinned, newest release is $target (xaden project pin $target)"; fi
       return 0
@@ -426,8 +427,8 @@ self_upgrade_main() {
     question="Look up the newest Xaden release on github.com? Nothing else is sent."
     [ -z "$root" ] || question="Look up the newest Xaden release on github.com and ask npm and pip which dependencies are outdated? Nothing else is sent."
     ask "$question" || { echo "Nothing was looked up."; exit 1; }
-    target="$(latest_version)"
-    [ -n "$target" ] || die "could not read the newest version from $LATEST_URL"
+    target="$(latest_version)" || target=""
+    [ -n "$target" ] || die "could not read the newest version from $LATEST_URL; GitHub may limit lookups from your network, try again in an hour"
     if [ "$check_only" = 1 ]; then
       if [ "$target" = "$installed" ]; then ok "Xaden $installed is the newest release"; else info "Xaden $installed is installed, newest release is $target (xaden core upgrade)"; fi
       [ -z "$root" ] || outdated_dependencies "$root"
