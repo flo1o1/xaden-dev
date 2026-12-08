@@ -582,7 +582,7 @@ test_area_selection() {
   assert "REQ-114 a run on main runs all areas" grep -q 'EVENT_NAME" = pull_request' "$ci"
 }
 
-# REQ-160 the label accepts changed settings only from someone other than the author, after the last push
+# REQ-160, REQ-190 the label accepts changed settings when it was added after the last push, by anyone
 test_label_accepted() {
   local script="$TPL/scripts/label-accepted.sh" timeline="$WORKDIR/timeline.json"
   if ! command -v jq >/dev/null 2>&1; then
@@ -593,18 +593,13 @@ test_label_accepted() {
   ev() { printf '{"event":"%s","label":{"name":"%s"},"actor":{"login":"%s"},"created_at":"%s"}' "$1" "$2" "$3" "$4"; }
   printf '[%s]' "$(ev labeled xaden-settings-accepted Reviewer 2001-09-10T00:00:00Z)" >"$timeline"
   assert "REQ-160 a label from another person after the push counts" test "$("$script" "$timeline" Author 1000000000)" = true
-  assert "REQ-160 the person's name compares without case" test "$("$script" "$timeline" REVIEWER 1000000000)" = false
-  assert "REQ-160 a label from the author does not count" test "$("$script" "$timeline" Reviewer 1000000000)" = false
-  assert "REQ-174 settings-review solo counts a label from the author" test "$("$script" "$timeline" Reviewer 1000000000 xaden-settings-accepted solo)" = true
-  assert "REQ-174 settings-review team keeps the author out" test "$("$script" "$timeline" Reviewer 1000000000 xaden-settings-accepted team)" = false
-  assert "REQ-174 an unknown settings-review value means team" test "$("$script" "$timeline" Reviewer 1000000000 xaden-settings-accepted SOLO)" = false
-  assert "REQ-174 solo still needs a label after the last push" test "$("$script" "$timeline" Reviewer 1000999999 xaden-settings-accepted solo)" = false
+  assert "REQ-190 a label from the author counts" test "$("$script" "$timeline" Reviewer 1000000000)" = true
+  assert "REQ-190 the review argument of an older workflow is ignored" test "$("$script" "$timeline" Reviewer 1000000000 xaden-settings-accepted team)" = true
   assert "REQ-160 a label from before the last push does not count" test "$("$script" "$timeline" Author 1000999999)" = false
     printf '[%s,%s]' "$(ev labeled xaden-settings-accepted Reviewer 2001-09-10T00:00:00Z)" "$(ev head_ref_force_pushed "" Author 2001-09-11T00:00:00Z | sed 's/"label":{"name":""}/"label":null/')" >"$timeline"
   assert "REQ-160 a force push after the label does not count" test "$("$script" "$timeline" Author 1000000000)" = false
   printf '[%s,%s]' "$(ev labeled xaden-settings-accepted Reviewer 2001-09-10T00:00:00Z)" "$(ev unlabeled xaden-settings-accepted Reviewer 2001-09-10T01:00:00Z)" >"$timeline"
   assert "REQ-160 a removed label does not count" test "$("$script" "$timeline" Author 1000000000)" = false
-  assert "REQ-174 solo: a removed label does not count" test "$("$script" "$timeline" Author 1000000000 xaden-settings-accepted solo)" = false
   printf '[%s,%s]' "$(ev labeled xaden-settings-accepted Author 2001-09-10T00:00:00Z)" "$(ev labeled xaden-settings-accepted Reviewer 2001-09-10T02:00:00Z)" >"$timeline"
   assert "REQ-160 the latest labeling decides" test "$("$script" "$timeline" Author 1000000000)" = true
   printf '[%s]' "$(ev labeled other-label Reviewer 2001-09-10T00:00:00Z)" >"$timeline"
@@ -614,7 +609,6 @@ test_label_accepted() {
   printf 'not json' >"$timeline"
   assert "REQ-160 unreadable JSON is not accepted" test "$("$script" "$timeline" Author 1000000000)" = false
   assert "REQ-160 a missing file is not accepted" test "$("$script" "$WORKDIR/none.json" Author 1000000000)" = false
-  assert "REQ-160 a bad author name is not accepted" test "$("$script" "$timeline" 'a b;c' 1000000000)" = false
   assert "REQ-160 a bad commit time is not accepted" test "$("$script" "$timeline" Author soon)" = false
   assert "REQ-160 missing arguments are not accepted" test "$("$script" 2>/dev/null)" = false
   # REQ-185 a Forgejo timeline (shape seen on codeberg.org) goes through forgejo-timeline.sh into the same rule
@@ -623,7 +617,7 @@ test_label_accepted() {
   fjpush() { printf '{"type":"pull_push","body":"{\\"is_force_push\\":%s}","label":null,"user":{"login":"Author"},"created_at":"%s"}' "$1" "$2"; }
   printf '[%s,{"type":"comment","body":"hi","user":{"login":"x"},"created_at":"2001-09-10T00:00:00Z"}]' "$(fj 1 xaden-settings-accepted Reviewer 2001-09-10T00:00:00+02:00)" >"$timeline"
   assert "REQ-185 a Forgejo label from another person after the push counts" test "$("$forgejo" "$timeline" | "$script" - Author 1000000000)" = true
-  assert "REQ-185 a Forgejo label from the author does not count" test "$("$forgejo" "$timeline" | "$script" - Reviewer 1000000000)" = false
+  assert "REQ-190 a Forgejo label from the author counts" test "$("$forgejo" "$timeline" | "$script" - Reviewer 1000000000)" = true
   printf '[%s]\n[%s]' "$(fj 1 xaden-settings-accepted Reviewer 2001-09-10T00:00:00Z)" "$(fj '' xaden-settings-accepted Reviewer 2001-09-10T01:00:00Z)" >"$timeline"
   assert "REQ-185 a Forgejo label removed on a later page does not count" test "$("$forgejo" "$timeline" | "$script" - Author 1000000000)" = false
   printf '[%s,%s]' "$(fj 1 xaden-settings-accepted Reviewer 2001-09-10T00:00:00Z)" "$(fjpush false 2001-09-11T00:00:00Z)" >"$timeline"

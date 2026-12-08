@@ -387,6 +387,9 @@ pin_main() {
     ci_candidate "$worktree" "$tools" "$target" "$checksum"
     settings_candidate "$worktree" "$tools" "$target"
   fi
+  if [ -n "$(conf_get "$worktree/xaden/xaden.conf" settings-review)" ]; then
+    warn "settings-review in xaden/xaden.conf has no effect any more: the author may always add the label (REQ-190); delete the line"
+  fi
   git -C "$worktree" add -A
   git -C "$worktree" -c core.hooksPath=/dev/null commit -q -n -m "chore: upgrade Xaden from $pinned to $target" \
     -m "Pins version $target and its checksum, and regenerates xaden/RULES.md. Review the rules diff and the changelog in the pull request."

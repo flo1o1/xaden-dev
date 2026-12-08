@@ -247,7 +247,8 @@ test_scope_of_changed_files() {
   assert "REQ-160 the label accepts it in the trusted run" test "$XRC" -eq 0
   pull_request "chore: go solo" "printf 'settings-review = solo\\n' >>xaden/xaden.conf"
   trusted_run
-  assert "REQ-174 a pull request that sets settings-review is reported and fails" grep -q 'now: settings-review = solo' "$XOUT"
+  assert "REQ-190 settings-review is no checked setting any more" bash -c '! grep -q "now: settings-review" "$1"' _ "$XOUT"
+  assert "REQ-190 a pull request that only adds settings-review passes" test "$XRC" -eq 0
   pull_request "chore: work in branches" "sed -i.bak 's/^workflow = .*/workflow = branches/' xaden/xaden.conf && rm -f xaden/xaden.conf.bak"
   trusted_run
   assert "REQ-182 a pull request that changes the workflow is reported and fails" bash -c 'test "$1" -ne 0 && grep -q "now: workflow = branches" "$2"' _ "$XRC" "$XOUT"
