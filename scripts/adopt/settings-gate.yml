@@ -75,11 +75,8 @@ jobs:
             exit 1
           fi
           cd "$GITHUB_WORKSPACE"
-          # The label counts only when someone other than the author added it after the last push (REQ-160). Whatever cannot be
-          # determined (an older Xaden without the script, an API error) leaves it at false: the run fails closed.
-          # settings-review = solo in the base branch lets the author add the label (REQ-174); any other value is team.
-          review="$(sed -n 's/^[[:space:]]*settings-review[[:space:]]*=[[:space:]]*//p' xaden/xaden.conf | head -n 1 | tr -d '[:space:]')"
-          [ "$review" = "solo" ] || review=team
+          # The label counts when it was added after the last push, by anyone, the author included (REQ-160, REQ-190). Whatever
+          # cannot be determined (an older Xaden without the script, an API error) leaves it at false: the run fails closed.
           # GitHub: gh reads the timeline. Forgejo (REQ-185): curl reads its API page by page, and forgejo-timeline.sh turns its
           # entries into the events label-accepted.sh reads; a Xaden without that script leaves the label at false.
           fetch_timeline() {
@@ -102,7 +99,7 @@ jobs:
           if [ -x "$tree/template/scripts/label-accepted.sh" ] \
             && fetch_timeline >"$RUNNER_TEMP/timeline.json" \
             && head_epoch="$(git show -s --format=%ct "$HEAD_REF")"; then
-            SETTINGS_ACCEPTED="$("$tree/template/scripts/label-accepted.sh" "$RUNNER_TEMP/timeline.json" "$PR_AUTHOR" "$head_epoch" xaden-settings-accepted "$review")"
+            SETTINGS_ACCEPTED="$("$tree/template/scripts/label-accepted.sh" "$RUNNER_TEMP/timeline.json" "$PR_AUTHOR" "$head_epoch" xaden-settings-accepted)"
           else
             echo "WARNING: the label rule could not be evaluated (needs Xaden with label-accepted.sh and a readable timeline); the label does not count" >&2
           fi

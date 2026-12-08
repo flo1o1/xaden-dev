@@ -486,27 +486,14 @@ test_reuse_of_existing_tooling() {
   x_in "$forge" project adopt --scan
   assert "REQ-186 the scan names Forgejo Actions" grep -q 'CI .*forgejo-actions' "$XOUT"
 
-  # REQ-178 one author: adopt offers settings-review = solo; several authors: it asks nothing
+  # REQ-190 adopt neither asks about nor writes settings-review; the old option stops with a pointer
   local solo="$WORKDIR/repos/solo-author"
   make_repo "$solo" bare-python
   x_answers y "$solo" project adopt --plan --skip-ci
-  assert "REQ-178 a single-author history gets the question" grep -q 'settings-review = solo.*self-review' "$XOUT"
-  assert "REQ-178 the plan shows the line after a yes" grep -q '^+settings-review = solo$' "$XOUT"
-  x_answers n "$solo" project adopt --plan --skip-ci
-  assert "REQ-178 a no writes no line" bash -c '! grep -q "^+settings-review" "$1"' _ "$XOUT"
-  x_in "$solo" project adopt --yes --skip-ci
-  assert "REQ-178 --yes sets nothing without the question" bash -c '! grep -q "^settings-review" "$1"' _ "$solo-adopt-xaden/xaden/xaden.conf"
-  assert "REQ-178 --yes names the option instead" grep -q -- '--settings-review solo' "$XOUT"
-  make_repo "$solo" bare-python
-  x_in "$solo" project adopt --yes --skip-ci --settings-review solo
-  assert "REQ-178 --settings-review solo writes the line" grep -qx 'settings-review = solo' "$solo-adopt-xaden/xaden/xaden.conf"
-  x_in "$solo" project adopt --plan --settings-review maybe
-  assert "REQ-178 another value stops adopt" test "$XRC" -ne 0
-  local team="$WORKDIR/repos/team-authors"
-  make_repo "$team" bare-python
-  git -C "$team" -c core.hooksPath=/dev/null commit -q --allow-empty --author 'Other Person <other@example.org>' -m "feat: third"
-  x_answers y "$team" project adopt --plan --skip-ci
-  assert "REQ-178 several authors get no question" bash -c '! grep -q "settings-review" "$1"' _ "$XOUT"
+  assert "REQ-190 adopt does not mention settings-review" bash -c '! grep -q "settings-review" "$1"' _ "$XOUT"
+  x_in "$solo" project adopt --plan --settings-review solo
+  assert "REQ-190 --settings-review stops adopt" test "$XRC" -ne 0
+  assert "REQ-190 and names the removal" grep -q -- '--settings-review was removed' "$XOUT"
   assert "REQ-141 without the option no candidate is written" test ! -e "$plain-adopt-xaden/.github/CODEOWNERS-dist"
 }
 
