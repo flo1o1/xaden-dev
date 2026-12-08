@@ -4,11 +4,36 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-08
+
 ### Changed
+- The workflows `xaden project adopt` generates (`.github/workflows/xaden.yml` and `xaden-settings.yml`) cancel the older run of a pull request when a newer push or label event arrives; a push to the default branch is never cancelled. Projects that adopted earlier get the change from `xaden project pin` (REQ-177, issue 142).
+- The kickoff prompt looks for a fixed stack first (source code, a dependency file, a framework layout, mapped checks) and asks you to confirm it. With a fixed stack it records the stack as found, describes the architecture as it is, never proposes a stack or creates a skeleton, adds a preset only when you ask, and names the skipped steps in its completion report. An optional context file is read first as your input (REQ-180, issue 151).
+- `xaden project add-preset` no longer writes a tool's file when the project configures that tool elsewhere (`[tool.ruff]` or `[tool.mypy]` in `pyproject.toml`, `[mypy]` in `setup.cfg`, `.eslintrc*`, `eslintConfig` in `package.json` and similar); it names the place and offers `<file>.xaden-new`. `--only <tool,...>` takes part of a preset, and the preset, from `add-preset` or `adopt`, ends with a list of what was written, skipped and mapped (REQ-181, issue 150).
+- A project can work with branches in the main checkout instead of worktrees: `workflow = branches` in `xaden/xaden.conf` makes the generated git rules say one branch per change in this checkout, one change at a time, with a clean `git status` before switching, and no rule or prompt asks for a worktree; `workflow = worktrees` (the default) keeps the rules as before. `workflow` is a controlled setting, an unknown value fails `xaden check`, and the commit hook's refusal on `main` names both ways (REQ-182, issue 152).
+- Breaking: `xaden project adopt --worktrees` and `--no-worktrees` are replaced by `--workflow worktrees|branches` (REQ-182).
+- The generated `xaden.yml` runs on Forgejo Actions too: it installs ShellCheck and gitleaks into a folder of the job instead of with `sudo`. `xaden project pin` keeps the runner label of your workflows in its `-dist` candidates (REQ-187).
+- The label `xaden-settings-accepted` counts from anyone who may label the pull request, its author included, still only after the last push (REQ-190). Xaden never requires a second person; a team that wants one sets up required review on its forge. `xaden project pin` offers the simplified `xaden-settings.yml` as `-dist`.
 - `xaden project release` and `scripts/release-scaffold.sh` refuse a release unless the security reviews folder holds a report with the new version in its file name, for example `2026-12-03-pre-release-0.9.3.md`; the run stops before anything changes and names the expected file. Save the report of the security review there before you release (REQ-176).
 
 ### Fixed
+- `xaden-settings.yml` on Forgejo sends the job token to the Forgejo instance, so it can fetch the pull request of a private repository, and treats a missing `jq` as "label not accepted" (REQ-187).
+- The commit-msg and pre-commit hooks read grep input from a here-string instead of a pipe, so `grep -q` cannot fail them under `pipefail` by a race (ShellCheck 0.12, SC2337).
 - On macOS, unpacking the committed tree (adopt plan copy, checksum, release signing, archive check) could fail at random with exit code 141: `tar` stopped at the end marker and `git archive` died of SIGPIPE under `pipefail`. Xaden now writes the archive to a file first.
+
+### Added
+- The rules (`AGENTS.md` §4, `docs/rules/requirements.md`) and the feature and bugfix prompts say that tests and checks are deterministic first: a script with the same result on the same input and an exit code; a model that judges logs, states or output is an exception whose reason is written next to the check (REQ-179, issue 143).
+- `xaden check --report` prints the `COMPLETION REPORT` block from the results of the run it just did: each check with its state, the quoted failing lines and the skipped checks with their reason. Every full run keeps its results in `xaden/last-check` under the git directory, and `xaden check --verify-report <file>` fails when a pasted report does not match that run or the run is older than the current commit or working tree. The rules tell assistants to paste the block instead of writing it (REQ-183, issue 149).
+- A check that can only run in the project's own CI is declared with `delegate.<kind> = ci:<job-id>` in `xaden/xaden.conf`. `xaden check` reports it as `DELEGATED` with the state of that job for the current commit (read with `gh`; `runs in this CI` in CI; `not verified` without `gh`) and never counts it as passed; a job that no workflow has fails the check in strict mode and in CI. `xaden check --report` lists delegated checks in their own section, and `delegate.*` is a controlled setting (REQ-184, issue 153).
+- Xaden knows the forge of a project: the key `forge` in `xaden/xaden.conf`, or else the host of `origin` (github.com is GitHub, any other host Forgejo). On Forgejo, adopt and `xaden project pin` put the workflows in `.forgejo/workflows/` and the CODEOWNERS candidate in `.forgejo/CODEOWNERS-dist` with regular expressions; the scan reports `forgejo-actions`, and the settings check and the workflow linters cover `.forgejo/workflows/` (REQ-186). Not yet verified on a Forgejo instance; decision 0003 lists what the acceptance run must confirm.
+- On Forgejo, `xaden check` reads the result of a delegated CI job with `tea`, and adopt offers to open the pull request with `tea`; without `tea` both say "not verified" or print the push command, as without `gh` on GitHub (REQ-188).
+- "Add Xaden to a repository" has a section "On Forgejo": the `forge` key, the runner and its label, what a self-hosted runner must reach, status check patterns, CODEOWNERS and `tea login` (REQ-189).
+
+### Removed
+- The `settings-review` setting, the adopt question about it and `xaden project adopt --settings-review` (REQ-190). A leftover `settings-review` line has no effect; `xaden check` and `xaden project pin` say so.
+
+### Security
+- The settings check `xaden-settings.yml` also works on Forgejo Actions: off github.com it reads the pull request's timeline from the Forgejo API with `curl`, and `template/scripts/forgejo-timeline.sh` turns Forgejo's label and push entries (times with an offset included) into the events of the label rule, where every push counts. What cannot be read leaves the label uncounted. Not yet run on a Forgejo instance; see `xaden/decisions/0002-forgejo-settings-check.md` (REQ-185, issue 145).
 
 ## [0.9.2] - 2026-12-03
 

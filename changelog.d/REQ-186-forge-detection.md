@@ -1,2 +1,0 @@
-### Added
-- Xaden knows the forge of a project: the key `forge` in `xaden/xaden.conf`, or else the host of `origin` (github.com is GitHub, any other host Forgejo). On Forgejo, adopt and `xaden project pin` put the workflows in `.forgejo/workflows/` and the CODEOWNERS candidate in `.forgejo/CODEOWNERS-dist` with regular expressions; the scan reports `forgejo-actions`, and the settings check and the workflow linters cover `.forgejo/workflows/` (REQ-186).
