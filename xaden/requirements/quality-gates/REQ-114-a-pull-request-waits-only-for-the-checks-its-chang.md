@@ -16,7 +16,7 @@ When I open a pull request that changes little, I want CI to run the checks that
 ## Acceptance criteria
 
 - Given the CI workflow, then each smoke area runs as its own job on both operating systems, and one summary job per system, named `check (ubuntu-latest)` and `check (macos-latest)`, passes only when every area job that ran passed and none was cancelled; the ruleset on `main` is unchanged and still requires both names
-- Given a pull request whose changed files all map to areas by the table in "Smoke areas", then only those areas run, on both systems, plus the fast offline subset and the commit-message check; the log names the skipped areas and why
+- Given a pull request whose changed files all map to areas by the table in "Smoke areas", then only those areas run (on Linux only since REQ-192), plus the fast offline subset and the commit-message check; the log names the skipped areas and why
 - Given a pull request that changes a path outside that table, or a shared file (`template/scripts/lib.sh`, `scripts/xaden.sh`, `tests/smoke.sh`, `tests/smoke/lib.sh`, `scripts/check-scaffold.sh`, anything under `.github/`), then all areas run
 - Given a diff that cannot be read, or an empty one, then all areas run; a selection never ends up as "none" (REQ-102)
 - Given a merge into `main`, then all areas run on both systems, as REQ-088 requires
