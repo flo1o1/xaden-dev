@@ -613,6 +613,7 @@ test_label_accepted() {
   # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 and $2 are its arguments
   assert "REQ-185 a jq error shows as a warning" bash -c '"$1" "$2" Author 1000000000 2>&1 >/dev/null | grep -q "^WARNING: label rule: "' _ "$script" "$timeline"
   # label, def, reduce and the other jq keywords cannot be variable names in jq 1.6 (Ubuntu 22.04 runners)
+  # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 is its argument
   assert "REQ-185 no jq program names a variable after a jq keyword" bash -c '! grep -rEn -- "--arg(json)? +(label|def|if|then|elif|else|end|as|reduce|foreach|try|catch|import|include|and|or|not|__loc__) " "$1/template/scripts" "$1/scripts"' _ "$SCAFFOLD_ROOT"
   assert "REQ-160 a missing file is not accepted" test "$("$script" "$WORKDIR/none.json" Author 1000000000)" = false
   assert "REQ-160 a bad commit time is not accepted" test "$("$script" "$timeline" Author soon)" = false
