@@ -49,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # REQ-192: a pull request runs the areas on ubuntu only, so a busy macOS runner pool cannot block it; main runs both
+        # REQ-192: a pull request runs on ubuntu only, so a busy macOS runner pool cannot block it; main runs both
         os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
         area: ${{ fromJSON(needs.plan.outputs.areas) }}
     runs-on: ${{ matrix.os }}
@@ -95,7 +95,8 @@ jobs:
     needs: plan
     strategy:
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # REQ-192: like the smoke areas, ubuntu only in a pull request, both systems on main
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

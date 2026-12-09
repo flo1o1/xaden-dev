@@ -41,7 +41,7 @@ tests/smoke.sh project-setup         # runs one area
 ```
 
 - `scripts/check-scaffold.sh --staged`: the checks the pre-commit hook runs.
-- `tests/smoke.sh <area>`: runs one area of the end-to-end test. Pick the area by the requirement your change refers to; CI runs the full suite once for the pull request, so run only the areas you touched. In a pull request CI runs the areas on Linux only, after the merge also on macOS (REQ-192): when your change relies on BSD tools or bash 3.2, run its area on a Mac before you open the pull request.
+- `tests/smoke.sh <area>`: runs one area of the end-to-end test. Pick the area by the requirement your change refers to; CI runs the full suite once for the pull request, so run only the areas you touched. In a pull request CI runs on Linux only, after the merge also on macOS (REQ-192): when your change relies on BSD tools or bash 3.2, run its area on a Mac before you open the pull request.
 
 | Area | Covers | Main paths |
 |------|--------|------------|

@@ -98,9 +98,9 @@ when a row's paths differ from `docs/smoke-areas.txt`, the machine-readable tabl
 
 **What CI runs (REQ-114).** `scripts/select-smoke-areas.sh <base> [head]` maps the changed files of a pull
 request to areas: the paths below, plus `tests/smoke/<area>.sh` and `xaden/requirements/<area>/`. Each selected
-area runs as its own job, with the offline checks and the commit-message check on both systems; the log names
-the skipped areas. In a pull request the areas run on Linux only, after the merge on both (REQ-192): a macOS-only
-failure shows up on `main`, so run the touched areas locally on macOS when a change relies on BSD tools or bash 3.2. All areas run when a changed path is in no row, when it is a shared file (the `*all*` line of
+area runs as its own job, with the offline checks and the commit-message check; the log names the skipped areas.
+In a pull request every job runs on Linux only, after the merge on both systems (REQ-192): a macOS-only failure
+shows up on `main`, so run the touched areas locally on macOS when a change relies on BSD tools or bash 3.2. All areas run when a changed path is in no row, when it is a shared file (the `*all*` line of
 the table: `template/scripts/lib.sh`, `scripts/xaden.sh`, `tests/smoke.sh`, `tests/smoke/lib.sh`,
 `scripts/check-scaffold.sh`, anything under `.github/`, the table and the selection script itself), when the diff
 is empty or unreadable, and on every merge into `main`. The selection is never "none". A change to the selection

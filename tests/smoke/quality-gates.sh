@@ -580,8 +580,8 @@ test_area_selection() {
   assert "REQ-114 the gate fails on a failed or cancelled area job" grep -q 'a smoke area did not pass' "$ci"
   assert "REQ-114 the gate runs even when a needed job failed" awk '/^  check:/{f=1} f&&/if: always\(\)/{ok=1} END{exit !ok}' "$ci"
   assert "REQ-114 a run on main runs all areas" grep -q 'EVENT_NAME" = pull_request' "$ci"
-  assert "REQ-192 a pull request runs the smoke areas on ubuntu only, main on both systems" \
-    grep -qF "pull_request' && '[\"ubuntu-latest\"]' || '[\"ubuntu-latest\", \"macos-latest\"]'" "$ci"
+  assert "REQ-192 a pull request runs the smoke areas and the fast checks on ubuntu only, main on both systems" \
+    test "$(grep -cF "pull_request' && '[\"ubuntu-latest\"]' || '[\"ubuntu-latest\", \"macos-latest\"]'" "$ci")" -eq 2
 }
 
 # REQ-160, REQ-190 the label accepts changed settings when it was added after the last push, by anyone
