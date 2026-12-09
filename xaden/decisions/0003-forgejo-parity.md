@@ -41,5 +41,7 @@ The target is a self-hosted Forgejo with its own runner.
 - Not yet run on a Forgejo instance. Still to confirm there: `xaden.yml` on the runner image (no `sudo`, `install` present), the
   basic-auth header with the job token, the context names `<workflow> / <job> (<event>)` and the status check patterns in the
   guide, and `tea api` against the instance. Until that run is recorded here, REQ-186 to REQ-189 stay in-progress.
+- The test repository for that run is set up with `tests/forgejo/setup-acceptance-repo.sh` (repository, Actions, protection
+  of `main`, the settings label, then the runner label after adopt), so the run can be repeated on another instance.
 - A project that keeps its own workflows under `.github/` on Forgejo must move them or Xaden's, because Forgejo ignores
   `.github/workflows` once `.forgejo/workflows` exists. The guide says so.
