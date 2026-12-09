@@ -505,6 +505,7 @@ while [ "$#" -gt 0 ]; do
   shift
 done
 printf '%s %s %s\n' "$method" "$path" "$body" >>"$FAKE_TEA_LOG"
+printf 'LC_ALL=%s\n' "${LC_ALL:-}" >>"$FAKE_TEA_LOG"
 repo='{"id":1,"clone_url":"'"$FAKE_TEA_REMOTE"'","html_url":"https://forge.example/me/app","empty":'
 case "$FAKE_TEA_MODE $method $path" in
   *" GET /user") echo '{"id":1,"login":"me"}' ;;
@@ -529,6 +530,8 @@ FAKE
   assert "REQ-189 it turns Actions on" grep -q 'PATCH /repos/me/app {"has_actions":true}' "$log"
   assert "REQ-189 it requires both Xaden checks on main" grep -q 'POST /repos/me/app/branch_protections .*"status_check_contexts":\["xaden / xaden (\*)","xaden-settings / settings (\*)"\],"required_approvals":0' "$log"
   assert "REQ-189 it creates the settings label" grep -q 'POST /repos/me/app/labels {"name":"xaden-settings-accepted"' "$log"
+  # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 is its argument
+  assert "REQ-189 tea runs with git's English messages" bash -c 'grep -qx "LC_ALL=C" "$1" && ! grep "^LC_ALL=" "$1" | grep -qvx "LC_ALL=C"' _ "$log"
   assert "REQ-189 the starter project is on main" git -C "$dir/remote.git" cat-file -e main:app.py
   # Act: everything exists already
   : >"$log"
