@@ -4,6 +4,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.10.1] - 2026-12-09
+
+### Changed
+- "Add Xaden to a repository", section "On Forgejo", after the first run on a self-hosted instance: actionlint needs the runner label in `.github/actionlint.yaml`; the branch protection comes after the adopt pull request is merged; the `tea` token scopes; `LC_ALL=C` for tea 0.16 with a translated git; Forgejo's warning about `permissions:` (REQ-189).
+
+### Fixed
+- The label `xaden-settings-accepted` never counted on runners with jq 1.6 (Ubuntu 22.04 images, common on self-hosted Forgejo runners): `label` is a jq keyword there, so the label rule did not compile, and the error was hidden. The rule now works with jq 1.6, and a missing jq or a jq error shows as a `WARNING: label rule:` line in the job log (REQ-185).
+
 ## [0.10.0] - 2026-12-08
 
 ### Changed
