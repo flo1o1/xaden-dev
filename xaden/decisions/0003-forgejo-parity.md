@@ -45,3 +45,29 @@ The target is a self-hosted Forgejo with its own runner.
   of `main`, the settings label, then the runner label after adopt), so the run can be repeated on another instance.
 - A project that keeps its own workflows under `.github/` on Forgejo must move them or Xaden's, because Forgejo ignores
   `.github/workflows` once `.forgejo/workflows` exists. The guide says so.
+
+## Acceptance run 2026-12-09
+
+Instance: Forgejo 17.0.2 (self-hosted), Forgejo Runner 13.2.2 with Docker-in-Docker, job image
+`ghcr.io/catthehacker/ubuntu:act-22.04` (jq 1.6, no `gh`), label `xaden-ubuntu`, Xaden 0.10.0, repository set up with
+`tests/forgejo/setup-acceptance-repo.sh`.
+
+Confirmed:
+
+- `xaden.yml` installs and runs without `sudo`; the pin and the signature step work (`require-signature = true`).
+- Check names: `xaden / xaden (pull_request)`, `xaden / xaden (push)`, `xaden-settings / settings (pull_request_target)`;
+  the patterns `xaden / xaden (*)` and `xaden-settings / settings (*)` match them.
+- The job token fetches `refs/pull/N/head` of a private repository and reads the timeline API (HTTP 200).
+- `concurrency` cancels the older run of a pull request.
+- A pull request without findings is green; a lint error makes `xaden` red; a changed `mode` makes both red with
+  `check settings changed` and runs no mapped command.
+
+Found and fixed:
+
+- `label-accepted.sh` used the jq variable `$label`, a keyword in jq 1.6, and hid jq's error: the label never counted.
+- actionlint rejects custom runner labels without `.github/actionlint.yaml`.
+- The branch protection must come after the adopt pull request; before, the settings check cannot report.
+- Creating a repository through the API needs the token scope `user: Read and write`.
+- tea 0.16 recognises a missing repository only by git's English message (`LC_ALL=C`).
+- Forgejo warns that `permissions:` is not supported and runs the job anyway.
+
