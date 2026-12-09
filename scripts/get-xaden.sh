@@ -11,7 +11,7 @@ set -euo pipefail
 
 get_xaden() {
   local assets=${XADEN_ASSETS_URL:-https://github.com/flo1o1/xaden-dev/releases/download}
-  local latest=${XADEN_LATEST_URL:-https://api.github.com/repos/flo1o1/xaden-dev/releases/latest}
+  local latest=${XADEN_LATEST_URL:-https://github.com/flo1o1/xaden-dev/releases/latest}
   local version=${XADEN_VERSION:-} signers tool answer
 
   for tool in curl ssh-keygen unzip; do
@@ -35,7 +35,9 @@ get_xaden() {
 
   if [ -z "$version" ]; then
     yes_from_terminal "Look up the newest Xaden release on github.com? Nothing else is sent." || { echo "Nothing was looked up."; return 1; }
-    version="$(curl -fsSL "$latest" | sed -n 's/.*"tag_name": *"v\{0,1\}\([0-9][0-9.]*\)".*/\1/p' | head -n 1)"
+    # The web redirect to .../tag/v<version> avoids the API limit of 60 calls per hour per IP address (REQ-191).
+    version="$(curl -fsLI -o /dev/null -w '%{url_effective}' "$latest" | sed -n 's|.*/v\{0,1\}\([0-9][0-9.]*\)$|\1|p')" || version=""
+    [ -n "$version" ] || { echo "Could not read the newest version from $latest; GitHub may limit lookups from your network, try again in an hour." >&2; return 1; }
   fi
   case "$version" in
     [0-9]*.[0-9]*.[0-9]*) ;;
