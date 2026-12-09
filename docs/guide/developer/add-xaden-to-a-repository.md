@@ -145,11 +145,17 @@ Before the first pull request:
    the action mirror: data.forgejo.org, or what the instance sets as `DEFAULT_ACTIONS_URL`. The pinned `actions/checkout`,
    `actions/setup-python` and `actions/setup-node` commits are on data.forgejo.org.
 2. Set `runs-on` in `xaden.yml` and `xaden-settings.yml` to a label of your runner; adopt writes `ubuntu-latest`. `xaden project
-   pin` keeps the label, so it never causes a `-dist` file.
-3. Protect the default branch: in the branch protection turn on "Enable status check" and add the checks of both workflows to the
-   "Status check patterns". Forgejo names a check `<workflow> / <job> (<event>)`, so `xaden / xaden (*)` and
+   pin` keeps the label, so it never causes a `-dist` file. Tell actionlint about the label, or `xaden check` fails on it: a file
+   `.github/actionlint.yaml` with `self-hosted-runner:`, `labels:` and your label as a list item. Forgejo reads only the workflows
+   under `.forgejo/`, so this file does not start anything. Forgejo also warns that it does not support the `permissions:` field
+   of both workflows and runs them anyway; the token's rights come from the instance.
+3. Merge the adopt pull request, then protect the default branch. Not before: `xaden-settings.yml` runs from the default branch, so
+   its check reports only once the file is there. In the branch protection turn on "Enable status check" and add the checks of both
+   workflows to the "Status check patterns". Forgejo names a check `<workflow> / <job> (<event>)`, so `xaden / xaden (*)` and
    `xaden-settings / settings (*)` match them. Turn on the review rules and code owners as in [Make the owners bite](#make-the-owners-bite).
-4. Install [tea](https://gitea.com/gitea/tea) and log in once with `tea login add`. With it `xaden check` shows the result of a
+4. Install [tea](https://gitea.com/gitea/tea) and log in once with `tea login add`, using an access token with "Read and write" for
+   repository and issue and "Read" for user. tea 0.16 needs git's English messages outside a repository; if it stops with a
+   translated `git rev-parse` error there, prefix the command with `LC_ALL=C`. With it `xaden check` shows the result of a
    delegated CI job, and adopt offers to open the pull request. Without it both say what to do by hand; nothing fails.
 
 ## Take it out again

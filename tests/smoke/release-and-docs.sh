@@ -528,7 +528,9 @@ FAKE
   assert "REQ-189 the setup script creates a new acceptance repository" run_setup new me/app
   assert "REQ-189 it creates a private repository" grep -q 'POST /user/repos {"name":"app","private":true,"default_branch":"main"}' "$log"
   assert "REQ-189 it turns Actions on" grep -q 'PATCH /repos/me/app {"has_actions":true}' "$log"
-  assert "REQ-189 it requires both Xaden checks on main" grep -q 'POST /repos/me/app/branch_protections .*"status_check_contexts":\["xaden / xaden (\*)","xaden-settings / settings (\*)"\],"required_approvals":0' "$log"
+  # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 is its argument
+  assert "REQ-189 setup leaves main unprotected until the adopt pull request is merged" bash -c '! grep -q "POST /repos/me/app/branch_protections" "$1"' _ "$log"
+  assert "REQ-189 setup names the repository URL" grep -q "done: $dir/remote" "$dir/out"
   assert "REQ-189 it creates the settings label" grep -q 'POST /repos/me/app/labels {"name":"xaden-settings-accepted"' "$log"
   # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 is its argument
   assert "REQ-189 tea runs with git's English messages" bash -c 'grep -qx "LC_ALL=C" "$1" && ! grep "^LC_ALL=" "$1" | grep -qvx "LC_ALL=C"' _ "$log"
@@ -538,6 +540,9 @@ FAKE
   assert "REQ-189 a second run succeeds" run_setup exists me/app
   # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 and $2 are its arguments
   assert "REQ-189 and changes nothing that exists" bash -c '! grep -q "^POST" "$1"' _ "$log"
+  # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 to $4 are its arguments
+  assert "REQ-189 protect requires both Xaden checks on main" bash -c 'cd "$1" && env PATH="$2:$PATH" FAKE_TEA_LOG="$3" FAKE_TEA_MODE=new "$4" protect me/app >/dev/null 2>&1' _ "$dir/run" "$dir/bin" "$log" "$script"
+  assert "REQ-189 with the patterns of both workflows and no approvals" grep -q 'POST /repos/me/app/branch_protections .*"status_check_contexts":\["xaden / xaden (\*)","xaden-settings / settings (\*)"\],"required_approvals":0' "$log"
   run_setup new 'me/app;rm' || true
   assert "REQ-189 a bad repository name is refused" grep -q 'must be <owner>/<repo>' "$dir/out"
   # runner-label on an adopted checkout
@@ -550,6 +555,7 @@ FAKE
   assert "REQ-189 runner-label writes the label and pushes" "$script" runner-label "$checkout" self-hosted
   # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 and $2 are its arguments
   assert "REQ-189 both workflows run on the label" bash -c 'grep -qx "    runs-on: self-hosted" "$1/xaden.yml" && grep -qx "    runs-on: self-hosted" "$1/xaden-settings.yml"' _ "$checkout/.forgejo/workflows"
+  assert "REQ-189 actionlint learns the runner label" grep -qx "    - self-hosted" "$checkout/.github/actionlint.yaml"
   # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 and $2 are its arguments
   assert "REQ-189 the label commit reached the remote" bash -c 'git -C "$1" show main:.forgejo/workflows/xaden.yml | grep -q self-hosted' _ "$dir/remote.git"
   # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 and $2 are its arguments

@@ -4,12 +4,17 @@
 # Usage:
 #   tests/forgejo/setup-acceptance-repo.sh setup <owner>/<repo> [--login <tea-login>] [--public]
 #   tests/forgejo/setup-acceptance-repo.sh runner-label <checkout> <label>
+#   tests/forgejo/setup-acceptance-repo.sh protect <owner>/<repo> [--login <tea-login>]
 #
 # setup: creates the repository (private unless --public) with a starter Python project in ./<repo>, turns Actions on,
-#   protects main with the status checks of both Xaden workflows, and creates the label xaden-settings-accepted.
-#   What exists already is reported and kept, so running it twice changes nothing.
+#   and creates the label xaden-settings-accepted. What exists already is reported and kept, so running it twice changes
+#   nothing. The tea login needs a token with repository and issue "Read and write" and user "Read and write" (creating a
+#   repository is a user route in Forgejo).
 # runner-label: after `xaden project adopt` (run by you: it asks questions and opens the pull request), writes the runner
-#   label into `runs-on` of .forgejo/workflows/xaden.yml and xaden-settings.yml, commits and pushes the current branch.
+#   label into `runs-on` of .forgejo/workflows/xaden.yml and xaden-settings.yml and into .github/actionlint.yaml (actionlint
+#   rejects labels it does not know), commits and pushes the current branch.
+# protect: after the adopt pull request is merged, protects main with the status checks of both Xaden workflows. Not
+#   earlier: xaden-settings.yml runs from main, so before the merge its check never reports and nothing could be merged.
 #
 # Every API call goes through `tea api`, so the token stays in tea's login. The answers are checked for the fields this
 # script needs instead of trusting tea's exit status.
@@ -23,7 +28,7 @@ TEA_LOGIN=""
 
 die() { echo "ERROR: $*" >&2; exit 1; }
 info() { echo "==> $*"; }
-usage() { die "usage: $0 setup <owner>/<repo> [--login <tea-login>] [--public] | runner-label <checkout> <label>"; }
+usage() { die "usage: $0 setup <owner>/<repo> [--login <tea-login>] [--public] | runner-label <checkout> <label> | protect <owner>/<repo> [--login <tea-login>]"; }
 
 # api <tea api arguments...>: one API call with the chosen login; prints the response body.
 # LC_ALL=C: tea 0.16 detects "no git repository here" only from git's English message and stops on a translated one.
@@ -105,7 +110,7 @@ create_settings_label() {
 }
 
 setup_main() {
-  local slug="${1:-}" owner repo private=true me body
+  local slug="${1:-}" owner repo private=true me body clone_url
   shift || true
   while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -126,10 +131,28 @@ setup_main() {
   body="$(create_repository "$owner" "$repo" "$private" "$me")"
   enable_actions "$owner" "$repo"
   push_starter_project "$body" "$repo"
-  protect_main "$owner" "$repo"
   create_settings_label "$owner" "$repo"
-  info "done: $(json_string html_url <<<"$body")"
-  echo "Next: cd $repo && xaden project adopt, then $0 runner-label <adopt checkout> <your runner label>"
+  clone_url="$(json_string clone_url <<<"$body")"
+  info "done: ${clone_url%.git}"
+  echo "Next: cd $repo && xaden project adopt; $0 runner-label <adopt checkout> <your runner label>; merge the adopt pull request; $0 protect $owner/$repo"
+}
+
+protect_cmd() {
+  local slug="${1:-}" owner repo
+  shift || true
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      --login) [ -n "${2:-}" ] || usage; TEA_LOGIN=$2; shift ;;
+      *) usage ;;
+    esac
+    shift
+  done
+  owner="${slug%%/*}" repo="${slug#*/}"
+  if [ "$owner/$repo" != "$slug" ] || ! grep -Eq "$NAME_PATTERN" <<<"$owner" || ! grep -Eq "$NAME_PATTERN" <<<"$repo"; then
+    die "'$slug' must be <owner>/<repo> with letters, digits, dot, underscore or hyphen"
+  fi
+  [ -z "$TEA_LOGIN" ] || grep -Eq "$NAME_PATTERN" <<<"$TEA_LOGIN" || die "invalid tea login name '$TEA_LOGIN'"
+  protect_main "$owner" "$repo"
 }
 
 runner_label_main() {
@@ -142,11 +165,15 @@ runner_label_main() {
     sed -i.bak "s/^    runs-on: .*/    runs-on: $label/" "$checkout/.forgejo/workflows/$workflow"
     rm -f "$checkout/.forgejo/workflows/$workflow.bak"
   done
-  if git -C "$checkout" diff --quiet -- .forgejo/workflows; then
+  mkdir -p "$checkout/.github"
+  if ! grep -qx "    - $label" "$checkout/.github/actionlint.yaml" 2>/dev/null; then
+    printf 'self-hosted-runner:\n  labels:\n    - %s\n' "$label" >"$checkout/.github/actionlint.yaml"
+  fi
+  if git -C "$checkout" diff --quiet -- .forgejo/workflows && [ -z "$(git -C "$checkout" status --porcelain -- .github/actionlint.yaml)" ]; then
     info "both workflows already run on $label"
     return 0
   fi
-  git -C "$checkout" add .forgejo/workflows
+  git -C "$checkout" add .forgejo/workflows .github/actionlint.yaml
   git -C "$checkout" commit -q -m "ci: run the Xaden workflows on the runner label $label"
   git -C "$checkout" push -q origin HEAD
   info "runner label $label committed and pushed on $(git -C "$checkout" branch --show-current)"
@@ -155,5 +182,6 @@ runner_label_main() {
 case "${1:-}" in
   setup) shift; setup_main "$@" ;;
   runner-label) shift; runner_label_main "$@" ;;
+  protect) shift; protect_cmd "$@" ;;
   *) usage ;;
 esac
