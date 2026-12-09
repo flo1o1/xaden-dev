@@ -538,7 +538,7 @@ FAKE
   assert "REQ-189 a bad repository name is refused" grep -q 'must be <owner>/<repo>' "$dir/out"
   # runner-label on an adopted checkout
   local checkout="$dir/adopted"
-  git clone -q "$dir/remote.git" "$checkout" 2>/dev/null
+  git clone -q -b main "$dir/remote.git" "$checkout" 2>/dev/null
   mkdir -p "$checkout/.forgejo/workflows"
   printf 'jobs:\n  xaden:\n    runs-on: ubuntu-latest\n' >"$checkout/.forgejo/workflows/xaden.yml"
   printf 'jobs:\n  settings:\n    runs-on: ubuntu-latest\n' >"$checkout/.forgejo/workflows/xaden-settings.yml"

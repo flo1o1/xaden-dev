@@ -146,7 +146,7 @@ runner_label_main() {
   fi
   git -C "$checkout" add .forgejo/workflows
   git -C "$checkout" commit -q -m "ci: run the Xaden workflows on the runner label $label"
-  git -C "$checkout" push -q
+  git -C "$checkout" push -q origin HEAD
   info "runner label $label committed and pushed on $(git -C "$checkout" branch --show-current)"
 }
 
