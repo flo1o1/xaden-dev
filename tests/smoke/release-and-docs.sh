@@ -533,6 +533,7 @@ FAKE
   # Act: everything exists already
   : >"$log"
   assert "REQ-189 a second run succeeds" run_setup exists me/app
+  # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 and $2 are its arguments
   assert "REQ-189 and changes nothing that exists" bash -c '! grep -q "^POST" "$1"' _ "$log"
   run_setup new 'me/app;rm' || true
   assert "REQ-189 a bad repository name is refused" grep -q 'must be <owner>/<repo>' "$dir/out"
@@ -544,8 +545,11 @@ FAKE
   printf 'jobs:\n  settings:\n    runs-on: ubuntu-latest\n' >"$checkout/.forgejo/workflows/xaden-settings.yml"
   git -C "$checkout" add -A && git -C "$checkout" -c core.hooksPath=/dev/null commit -q -m "chore: adopt Xaden"
   assert "REQ-189 runner-label writes the label and pushes" "$script" runner-label "$checkout" self-hosted
+  # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 and $2 are its arguments
   assert "REQ-189 both workflows run on the label" bash -c 'grep -qx "    runs-on: self-hosted" "$1/xaden.yml" && grep -qx "    runs-on: self-hosted" "$1/xaden-settings.yml"' _ "$checkout/.forgejo/workflows"
+  # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 and $2 are its arguments
   assert "REQ-189 the label commit reached the remote" bash -c 'git -C "$1" show main:.forgejo/workflows/xaden.yml | grep -q self-hosted' _ "$dir/remote.git"
+  # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 and $2 are its arguments
   assert "REQ-189 a bad runner label is refused" bash -c '! "$1" runner-label "$2" "a/b" 2>/dev/null' _ "$script" "$checkout"
 }
 

@@ -35,7 +35,7 @@ json_string() { grep -oE "\"$1\":\"[^\"]*\"" | head -n 1 | sed -E "s/^\"$1\":\"(
 
 # create_repository <owner> <repo> <private> <me>: prints the repository JSON, created when it does not exist yet.
 create_repository() {
-  local owner=$1 repo=$2 private=$3 me=$4 body path
+  local owner=$1 repo=$2 private=$3 me=$4 body path visibility
   body="$(api "/repos/$owner/$repo" 2>/dev/null || true)"
   if grep -q '"clone_url"' <<<"$body"; then
     info "repository $owner/$repo exists; kept" >&2
@@ -45,7 +45,8 @@ create_repository() {
   if [ "$owner" = "$me" ]; then path=/user/repos; else path="/orgs/$owner/repos"; fi
   body="$(api -X POST -d "{\"name\":\"$repo\",\"private\":$private,\"default_branch\":\"main\"}" "$path" 2>&1 || true)"
   grep -q '"clone_url"' <<<"$body" || die "could not create $owner/$repo: $body"
-  info "repository $owner/$repo created ($([ "$private" = true ] && echo private || echo public))" >&2
+  if [ "$private" = true ]; then visibility=private; else visibility=public; fi
+  info "repository $owner/$repo created ($visibility)" >&2
   printf '%s' "$body"
 }
 
@@ -132,7 +133,7 @@ setup_main() {
 
 runner_label_main() {
   local checkout="${1:-}" label="${2:-}" workflow
-  [ -n "$checkout" ] && [ "$#" -eq 2 ] || usage
+  if [ -z "$checkout" ] || [ "$#" -ne 2 ]; then usage; fi
   grep -Eq '^[A-Za-z0-9._:-]+$' <<<"$label" || die "runner label '$label' must be letters, digits, dot, underscore, colon or hyphen"
   [ -f "$checkout/.forgejo/workflows/xaden.yml" ] || die "$checkout has no .forgejo/workflows/xaden.yml; run xaden project adopt first"
   for workflow in xaden.yml xaden-settings.yml; do
