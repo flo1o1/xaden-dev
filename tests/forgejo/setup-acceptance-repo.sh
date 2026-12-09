@@ -26,8 +26,9 @@ info() { echo "==> $*"; }
 usage() { die "usage: $0 setup <owner>/<repo> [--login <tea-login>] [--public] | runner-label <checkout> <label>"; }
 
 # api <tea api arguments...>: one API call with the chosen login; prints the response body.
+# LC_ALL=C: tea 0.16 detects "no git repository here" only from git's English message and stops on a translated one.
 api() {
-  if [ -n "$TEA_LOGIN" ]; then tea api --login "$TEA_LOGIN" "$@"; else tea api "$@"; fi
+  if [ -n "$TEA_LOGIN" ]; then LC_ALL=C tea api --login "$TEA_LOGIN" "$@"; else LC_ALL=C tea api "$@"; fi
 }
 
 # json_string <field>: the first string value of <field> in the JSON on stdin, empty when there is none.
