@@ -3,7 +3,7 @@ id: REQ-187
 type: quality
 epic: quality-gates
 priority: should
-status: in-progress
+status: done
 updated: 2026-12-07
 paths: scripts/adopt/ci.yml, scripts/adopt/settings-gate.yml, scripts/adopt-lib.sh, scripts/fetch.sh
 ---

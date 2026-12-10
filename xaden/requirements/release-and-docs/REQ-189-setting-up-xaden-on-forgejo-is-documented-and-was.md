@@ -3,7 +3,7 @@ id: REQ-189
 type: quality
 epic: release-and-docs
 priority: should
-status: in-progress
+status: done
 updated: 2026-12-09
 paths: tests/forgejo/setup-acceptance-repo.sh, docs/guide/developer/add-xaden-to-a-repository.md, docs/guide/developer/what-xaden-checks.md, xaden/decisions/0003-forgejo-parity.md
 ---

@@ -3,7 +3,7 @@ id: REQ-186
 type: job
 epic: project-setup
 priority: should
-status: in-progress
+status: done
 updated: 2026-12-07
 paths: scripts/adopt-lib.sh, scripts/adopt-scan.sh, scripts/fetch.sh, scripts/create.sh, template/scripts/lib.sh, template/scripts/check-settings.sh, template/scripts/stacks/common.sh
 ---
