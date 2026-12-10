@@ -82,7 +82,7 @@ xaden context
 ```
 
 `git rm --cached` removes only Git tracking; both local files remain. Commit the ignore file and the
-two index removals. Remove any static `@xaden/requirements/INDEX.md` import from `CLAUDE.md`, and have
+two index removals. Remove any static `@xaden/requirements/INDEX.md` import from `AGENTS.md` or `CLAUDE.md`, and have
 the assistant run `xaden context` before it reads the generated index. No requirement ID or requirement
 file changes in this migration. Index symlinks are refused rather than written through.
 
@@ -110,7 +110,7 @@ paths: src/billing/, tests/billing_*.py, docs/export.md
 - `xaden req for <path>...` lists the requirements whose `paths:` cover the files you plan to change: an entry ending in `/` covers the folder, a glob such as `tests/*.py` matches the whole path (a `*` also crosses `/`), anything else is one file. A requirement without `paths:` never matches.
 - `xaden req find <word>...` lists the requirements whose title or text holds every word, one line each.
 - `xaden check` warns, and does not fail, about a `paths:` entry that matches no file or folder, because a stale entry hides its requirement.
-- A folder can have its own `AGENTS.md` with its purpose, conventions, public API and where its tests are; the assistant reads it when it works there. A `CLAUDE.md` next to it holding the line `@AGENTS.md` lets Claude Code load it. `xaden project adopt` adds none of these; the team writes them, one folder at a time.
+- A folder can have its own `AGENTS.md` with its purpose, conventions, public API and where its tests are; the assistant reads it when it works there. Claude Code loads it without a `CLAUDE.md`; a `CLAUDE.md` there would make it skip that `AGENTS.md`. `xaden project adopt` adds none of these; the team writes them, one folder at a time.
 
 A trigger line in `AGENTS.md` can be ignored by a model; the hooks and checks catch the result at commit or at "done", not before.
 

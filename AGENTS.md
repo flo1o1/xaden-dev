@@ -1,6 +1,13 @@
 # AGENTS.md — Xaden (maintainers)
 
-This repository **is the scaffold**. Read this before changing it.
+This repository **is the scaffold**. Read this before changing it, and read `template/AGENTS.md` too:
+it describes generated projects; where it says "this project", read "the template", and paths in it are
+relative to `template/`. Claude Code imports it with the next line. This repository has no `CLAUDE.md` (REQ-193):
+while one exists, Claude Code skips this file.
+
+@template/AGENTS.md
+
+Run `xaden context` before reading `xaden/requirements/INDEX.md`; both indexes are local generated files.
 
 - `template/` is the product: every file there is copied into new projects.
   Its rules (`template/AGENTS.md`) apply here too, especially the clean-code rules

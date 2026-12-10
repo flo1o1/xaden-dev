@@ -206,6 +206,36 @@ note_footprint() {
   grep -qxF "$2 $3" "$1/$FOOTPRINT_FILE" 2>/dev/null || printf '%s %s\n' "$2" "$3" >>"$1/$FOOTPRINT_FILE"
 }
 
+# move_claude_md <dir>: Claude Code skips every AGENTS.md while a CLAUDE.md exists (REQ-193). Appends the text of
+# the root CLAUDE.md, without its @AGENTS.md lines, to AGENTS.md under "## Moved from CLAUDE.md", deletes CLAUDE.md
+# and drops the CLAUDE.md entries of older adoptions from the footprint. A CLAUDE.md that links to AGENTS.md is
+# deleted; any other link, on either file, stays as it is with a warning, so no text is lost.
+move_claude_md() {
+  local dir=${1:?move_claude_md needs a directory} rest link="" gap=""
+  local claude="$dir/CLAUDE.md" agents="$dir/AGENTS.md" footprint="$dir/$FOOTPRINT_FILE"
+  [ ! -L "$claude" ] || link="$(readlink "$claude")"
+  if [ -L "$agents" ] || { [ -n "$link" ] && [ "$link" != AGENTS.md ] && [ "$link" != ./AGENTS.md ]; }; then
+    warn "CLAUDE.md or AGENTS.md is a symbolic link, so Xaden leaves both as they are; Claude Code skips AGENTS.md while CLAUDE.md exists"
+    return 0
+  fi
+  if [ -f "$claude" ] && [ ! -L "$claude" ]; then
+    rest="$(grep -vx '@AGENTS.md' "$claude" || true)"
+    if [ -n "$(printf '%s' "$rest" | tr -d '[:space:]')" ]; then
+      if [ -s "$agents" ]; then
+        gap=$'\n'
+        [ -z "$(tail -c 1 "$agents")" ] || gap=$'\n\n'
+      fi
+      printf '%s## Moved from CLAUDE.md\n\n%s\n' "$gap" "$rest" >>"$agents"
+      info "moved the text of CLAUDE.md to the end of AGENTS.md: Claude Code reads AGENTS.md only while no CLAUDE.md exists"
+    fi
+  fi
+  if [ -e "$claude" ] || [ -L "$claude" ]; then rm -f "$claude"; info "deleted CLAUDE.md"; fi
+  if [ -f "$footprint" ] && grep -Eq '^(created-)?line CLAUDE\.md$' "$footprint"; then
+    grep -Ev '^(created-)?line CLAUDE\.md$' "$footprint" >"$footprint.new" || true
+    mv "$footprint.new" "$footprint"
+  fi
+}
+
 # command_name <prompt>: the slash command that starts a prompt. Every Xaden command carries the
 # xaden- prefix (REQ-087), so it is told apart from the commands of other tools.
 command_name() {

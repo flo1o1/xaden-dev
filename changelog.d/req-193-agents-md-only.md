@@ -1,0 +1,2 @@
+### Changed
+- Xaden no longer writes a `CLAUDE.md`: Claude Code 2.1.277 and later reads `AGENTS.md` itself, in a folder it trusts, while no `CLAUDE.md` exists in the project or above it. `xaden project adopt` and `xaden project pin` move the text of a root `CLAUDE.md`, without its `@AGENTS.md` lines, to the end of `AGENTS.md` under `## Moved from CLAUDE.md` and delete the file; `--plan` shows it. The Xaden repository itself has no `CLAUDE.md` any more (REQ-193).

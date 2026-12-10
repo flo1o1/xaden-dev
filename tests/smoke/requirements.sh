@@ -311,7 +311,7 @@ test_local_requirement_indexes() {
   git -C "$WORKDIR/req172-template" add -f docs/requirements/INDEX.md
   printf 'stale\n' >>"$template/INDEX.md"
   assert_fails_with "REQ-172 one tracked index retains legacy validation" 'stale' env PROJECT_ROOT="$DEMO" "$check" "$template"
-  assert "REQ-172 scaffold does not statically import a generated index" test "$(grep -c '^@xaden/requirements/INDEX' "$SCAFFOLD_ROOT/CLAUDE.md")" = 0
+  assert "REQ-172 scaffold does not statically import a generated index" test "$(grep -c '^@xaden/requirements/INDEX' "$SCAFFOLD_ROOT/AGENTS.md")" = 0
 
   local staged_project="$WORKDIR/req172-project"
   edit_file "$(req_file "$staged_project" REQ-002)" 's/^# .*/# Staged title/'

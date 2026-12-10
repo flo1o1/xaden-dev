@@ -8,7 +8,9 @@ Remove Xaden from one repository, or from a machine. Do the repositories first: 
 xaden project remove
 ```
 
-- `xaden project remove`: deletes `xaden/` and undoes exactly the paths listed in `xaden/footprint.txt`: the marked block in `AGENTS.md`, `CLAUDE.md` if Xaden created it, the workflow and the hook blocks. Review the result with `git status`, then commit.
+- `xaden project remove`: deletes `xaden/` and undoes exactly the paths listed in `xaden/footprint.txt`: the marked block in `AGENTS.md`, the line `@AGENTS.md` in a `CLAUDE.md` an older Xaden wrote, the workflow and the hook blocks. Review the result with `git status`, then commit.
+
+Text Xaden moved from `CLAUDE.md` into `AGENTS.md` stays there, and no `CLAUDE.md` comes back (REQ-193).
 
 Your build, tests, documentation and other workflows were never changed, so there is nothing else to undo.
 

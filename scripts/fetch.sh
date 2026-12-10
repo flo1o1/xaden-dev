@@ -377,6 +377,7 @@ pin_main() {
   # REQ-080, REQ-081 the command files follow the prompts of the new version
   assistants="$(conf_get "$worktree/xaden/xaden.conf" assistants)"
   if [ -n "$(command_kinds "$assistants")" ]; then sync_commands "$worktree" "$tools/template" "$assistants" "$SCAFFOLD_ROOT/template"; fi
+  move_claude_md "$worktree" # REQ-193
   workflows="$(ci_workflow_dir "$worktree")" # REQ-186
   if [ -f "$worktree/$workflows/xaden.yml" ]; then
     sed -i.bak -e "s/^  XADEN_VERSION: .*/  XADEN_VERSION: \"$target\"/" -e "s/^  XADEN_CHECKSUM: .*/  XADEN_CHECKSUM: \"$checksum\"/" "$worktree/$workflows/xaden.yml"
