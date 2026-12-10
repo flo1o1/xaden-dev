@@ -4,6 +4,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-10
+
+
+### Changed
+- Xaden no longer writes a `CLAUDE.md`: Claude Code 2.1.277 and later reads `AGENTS.md` itself, in a folder it trusts, while no `CLAUDE.md` exists in the project or above it. `xaden project adopt` and `xaden project pin` move the text of a root `CLAUDE.md`, without its `@AGENTS.md` lines, to the end of `AGENTS.md` under `## Moved from CLAUDE.md` and delete the file; `--plan` shows it. The Xaden repository itself has no `CLAUDE.md` any more (REQ-193).
+
+
+
+
+### Fixed
+- `xaden project pin` no longer writes through a link checked in as `xaden/footprint.txt.new` when it updates the footprint (stale command files, old `CLAUDE.md` entries).
+
+- `xaden project adopt --plan` in a repository without a commit no longer fails now and then with exit 141 on macOS: the working tree is copied through a file, not a tar-to-tar pipe.
+
+
 ## [0.10.2] - 2026-12-10
 
 ### Changed
