@@ -4,7 +4,7 @@ type: quality
 epic: security
 priority: should
 status: done
-updated: 2026-11-11
+updated: 2026-12-08
 ---
 
 # The pull request gate does not trust its own checker or its own label
@@ -16,5 +16,5 @@ A pull request cannot change how a project is checked by choosing the checker th
 ## Acceptance criteria
 
 - Given a pull request that pins an older Xaden version or edits `.github/workflows/xaden.yml`, then the settings check runs from the merge base's pinned version and workflow, or the run fails until the label is added.
-- Given the label `xaden-settings-accepted`, then it counts only when someone other than the pull request's author added it after the last push.
+- Given the label `xaden-settings-accepted`, then it counts only when it was added after the last push; who added it does not matter (REQ-190).
 - Given a project that adopted before this requirement, then `xaden project pin` offers the new workflow beside the old one, as for every workflow change.

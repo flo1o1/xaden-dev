@@ -104,7 +104,7 @@ print_plan() {
   6. checks mapped in xaden.conf: $(preset_commands "$STACK" | sed 's/^/check./;s/=/ = /' | tr '\n' ';')
   7. mode strict: every violation fails; no baseline is needed in a new project
   8. git hooks of this clone (pre-commit, commit-msg) that run the checks
-  9. a CI workflow, .github/workflows/xaden.yml, pinned to Xaden $(running_version) and its checksum
+  9. a CI workflow, $(ci_workflow_dir "$TARGET")/xaden.yml, pinned to Xaden $(running_version) and its checksum
   Install commands (printed at the end; you run them, Xaden does not):
     $(preset_install_command "$STACK")
   Packages and versions: only those above; a package added later needs its own approval.

@@ -484,6 +484,84 @@ for n in range(30000):
 
 test_changelog_fragments
 test_bump_version
+# REQ-189: the acceptance repository on Forgejo is set up by a script; a fake tea answers like the Forgejo API.
+test_forgejo_acceptance_setup() {
+  local script="$SCAFFOLD_ROOT/tests/forgejo/setup-acceptance-repo.sh" dir="$WORKDIR/forgejo-setup" log
+  mkdir -p "$dir/bin" "$dir/run"
+  git init -q --bare "$dir/remote.git"
+  log="$dir/tea.log"
+  cat >"$dir/bin/tea" <<'FAKE'
+#!/bin/sh
+# Fake tea: logs each call, answers by method and path. FAKE_TEA_MODE=new (nothing exists) or exists.
+shift # "api"
+method=GET body="" path=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --login) shift ;;
+    -X) method=$2; shift ;;
+    -d) body=$2; shift ;;
+    *) path=$1 ;;
+  esac
+  shift
+done
+printf '%s %s %s\n' "$method" "$path" "$body" >>"$FAKE_TEA_LOG"
+printf 'LC_ALL=%s\n' "${LC_ALL:-}" >>"$FAKE_TEA_LOG"
+repo='{"id":1,"clone_url":"'"$FAKE_TEA_REMOTE"'","html_url":"https://forge.example/me/app","empty":'
+case "$FAKE_TEA_MODE $method $path" in
+  *" GET /user") echo '{"id":1,"login":"me"}' ;;
+  "new GET /repos/me/app") echo '{"message":"The target couldn'"'"'t be found."}' ;;
+  "exists GET /repos/me/app") echo "${repo}false}" ;;
+  *" POST /user/repos") echo "${repo}true}" ;;
+  *" PATCH /repos/me/app") echo '{"id":1,"has_actions":true}' ;;
+  "new GET /repos/me/app/branch_protections" | "new GET /repos/me/app/labels?limit=50") echo '[]' ;;
+  "exists GET /repos/me/app/branch_protections") echo '[{"rule_name":"main"}]' ;;
+  "exists GET /repos/me/app/labels?limit=50") echo '[{"id":3,"name":"xaden-settings-accepted"}]' ;;
+  *" POST /repos/me/app/branch_protections") echo '{"rule_name":"main"}' ;;
+  *" POST /repos/me/app/labels") echo '{"id":3,"name":"xaden-settings-accepted"}' ;;
+  *) echo '{"message":"unexpected call"}' ;;
+esac
+FAKE
+  chmod +x "$dir/bin/tea"
+  run_setup() { (cd "$dir/run" && env PATH="$dir/bin:$PATH" FAKE_TEA_LOG="$log" FAKE_TEA_REMOTE="$dir/remote.git" FAKE_TEA_MODE="$1" \
+    "$script" setup "$2" >"$dir/out" 2>&1); }
+  # Act: a new repository
+  assert "REQ-189 the setup script creates a new acceptance repository" run_setup new me/app
+  assert "REQ-189 it creates a private repository" grep -q 'POST /user/repos {"name":"app","private":true,"default_branch":"main"}' "$log"
+  assert "REQ-189 it turns Actions on" grep -q 'PATCH /repos/me/app {"has_actions":true}' "$log"
+  # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 is its argument
+  assert "REQ-189 setup leaves main unprotected until the adopt pull request is merged" bash -c '! grep -q "POST /repos/me/app/branch_protections" "$1"' _ "$log"
+  assert "REQ-189 setup names the repository URL" grep -q "done: $dir/remote" "$dir/out"
+  assert "REQ-189 it creates the settings label" grep -q 'POST /repos/me/app/labels {"name":"xaden-settings-accepted"' "$log"
+  # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 is its argument
+  assert "REQ-189 tea runs with git's English messages" bash -c 'grep -qx "LC_ALL=C" "$1" && ! grep "^LC_ALL=" "$1" | grep -qvx "LC_ALL=C"' _ "$log"
+  assert "REQ-189 the starter project is on main" git -C "$dir/remote.git" cat-file -e main:app.py
+  # Act: everything exists already
+  : >"$log"
+  assert "REQ-189 a second run succeeds" run_setup exists me/app
+  # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 and $2 are its arguments
+  assert "REQ-189 and changes nothing that exists" bash -c '! grep -q "^POST" "$1"' _ "$log"
+  # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 to $4 are its arguments
+  assert "REQ-189 protect requires both Xaden checks on main" bash -c 'cd "$1" && env PATH="$2:$PATH" FAKE_TEA_LOG="$3" FAKE_TEA_MODE=new "$4" protect me/app >/dev/null 2>&1' _ "$dir/run" "$dir/bin" "$log" "$script"
+  assert "REQ-189 with the patterns of both workflows and no approvals" grep -q 'POST /repos/me/app/branch_protections .*"status_check_contexts":\["xaden / xaden (\*)","xaden-settings / settings (\*)"\],"required_approvals":0' "$log"
+  run_setup new 'me/app;rm' || true
+  assert "REQ-189 a bad repository name is refused" grep -q 'must be <owner>/<repo>' "$dir/out"
+  # runner-label on an adopted checkout
+  local checkout="$dir/adopted"
+  git clone -q -b main "$dir/remote.git" "$checkout" 2>/dev/null
+  mkdir -p "$checkout/.forgejo/workflows"
+  printf 'jobs:\n  xaden:\n    runs-on: ubuntu-latest\n' >"$checkout/.forgejo/workflows/xaden.yml"
+  printf 'jobs:\n  settings:\n    runs-on: ubuntu-latest\n' >"$checkout/.forgejo/workflows/xaden-settings.yml"
+  git -C "$checkout" add -A && git -C "$checkout" -c core.hooksPath=/dev/null commit -q -m "chore: adopt Xaden"
+  assert "REQ-189 runner-label writes the label and pushes" "$script" runner-label "$checkout" self-hosted
+  # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 and $2 are its arguments
+  assert "REQ-189 both workflows run on the label" bash -c 'grep -qx "    runs-on: self-hosted" "$1/xaden.yml" && grep -qx "    runs-on: self-hosted" "$1/xaden-settings.yml"' _ "$checkout/.forgejo/workflows"
+  assert "REQ-189 actionlint learns the runner label" grep -qx "    - self-hosted" "$checkout/.github/actionlint.yaml"
+  # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 and $2 are its arguments
+  assert "REQ-189 the label commit reached the remote" bash -c 'git -C "$1" show main:.forgejo/workflows/xaden.yml | grep -q self-hosted' _ "$dir/remote.git"
+  # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 and $2 are its arguments
+  assert "REQ-189 a bad runner label is refused" bash -c '! "$1" runner-label "$2" "a/b" 2>/dev/null' _ "$script" "$checkout"
+}
+
 test_guide_links
 test_site_pages
 test_third_party
@@ -499,3 +577,4 @@ test_prerelease_release
 test_install_ways
 test_get_xaden
 test_release_archive
+test_forgejo_acceptance_setup

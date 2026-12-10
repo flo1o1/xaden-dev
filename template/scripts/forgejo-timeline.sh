@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Converts the timeline of a Forgejo pull request into the events label-accepted.sh reads (REQ-185), so the
-# label rule of REQ-160 and REQ-174 stays in one place. Forgejo lists a label change as type "label" with body "1"
+# label rule of REQ-160 and REQ-190 stays in one place. Forgejo lists a label change as type "label" with body "1"
 # (added) or "" (removed) and user.login as the actor; it becomes "labeled" or "unlabeled" with actor.login. Every
 # "pull_push" (forced or not) becomes "head_ref_force_pushed", which label-accepted.sh reads as "a push happened then".
 # Times with an offset (Forgejo writes +01:00) become UTC with Z, the only form jq's fromdateiso8601 reads.

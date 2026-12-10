@@ -72,8 +72,8 @@ delegate.e2e = ci:integration
 
 `xaden check` then reports `DELEGATED: e2e (CI job integration: <state>)` and never counts it as passed. The job id must be a job in a
 workflow under `.github/workflows/` or `.forgejo/workflows/`; a missing one fails the check in `strict` mode, with `--strict` and in CI,
-and warns otherwise. The state is what this machine can tell for the current commit: with `gh` it is the job's result (`passed`,
-`failed`, `pending`, `not run for this commit`), without `gh` it is `not verified`, and in CI it is `runs in this CI`, because the job
+and warns otherwise. The state is what this machine can tell for the current commit: with `gh` (GitHub) or `tea` (Forgejo) it is the job's result (`passed`,
+`failed`, `pending`, `not run for this commit`), without that tool it is `not verified`, and in CI it is `runs in this CI`, because the job
 runs alongside. `xaden check --report` lists delegated checks in their own section. A delegated kind closes the gap of `expect`.
 
 Only a required status check guards the merge: add the job to the branch protection (or the ruleset). A private GitHub repository on
@@ -101,12 +101,11 @@ Loosening any of the four is an approval point.
 ## A change to the checks is reviewed as code
 
 The settings that decide how a project is checked live in the repository, so a pull request could loosen them and pass by its own rules.
-In a pull request run, CI compares `mode`, `missing-tools`, `hook-checks`, `expect`, `check.*`, `findings-status.*`, `require-signature`, `settings-review`, `version`, `checksum`, the AIDD pin (`aidd-cli`, `aidd-release`, `aidd-integrity`, `aidd-commit`), the
-baselines and `.github/workflows/xaden.yml` with the merge base. A difference fails the run with `check settings changed` and the changed lines,
+In a pull request run, CI compares `mode`, `missing-tools`, `hook-checks`, `expect`, `check.*`, `findings-status.*`, `require-signature`, `version`, `checksum`, the AIDD pin (`aidd-cli`, `aidd-release`, `aidd-integrity`, `aidd-commit`), the
+baselines and the Xaden workflows (`xaden.yml`, `xaden-settings.yml`, under `.github/workflows/` or `.forgejo/workflows/`) with the merge base. A difference fails the run with `check settings changed` and the changed lines,
 and no mapped command runs: a `check.lint = ...` line from a pull request never executes before someone read it. A baseline that grew counts as a change. A key with leading whitespace counts too, because the settings reader ignores the whitespace.
 
-A person other than the pull request's author reads the lines and adds the label `xaden-settings-accepted` after the last push; the run then continues with the changed settings. A label from the author, added before the last push (or before a force push), or removed again does not count, and a label the workflow cannot evaluate does not count either.
-A project with one maintainer sets `settings-review = solo` in `xaden/xaden.conf`; then the label counts from the author as well, still only after the last push and only while it is on the pull request (REQ-174). That is a self-review: it keeps the pause and the record, not a second pair of eyes. The workflow reads the value from the base branch, so a pull request cannot switch it on for itself; any other value, or none, means a person other than the author.
+You read the lines and add the label `xaden-settings-accepted` after the last push; the run then continues with the changed settings. Anyone who may label the pull request can add it, its author included (REQ-190): the label is a deliberate pause with a record, not a second pair of eyes. A label added before the last push (or before a force push), or removed again, does not count, and a label the workflow cannot evaluate does not count either. A `settings-review` line from an older Xaden has no effect; `xaden check` and `xaden project pin` say so, and you can delete it.
 The workflow `xaden project adopt` writes passes the label as `SETTINGS_ACCEPTED`; an older workflow needs the new one (`xaden project pin` writes it beside yours as `xaden.yml-dist`).
 
 The workflow `xaden-settings.yml` (REQ-160) makes this judgment independent of the pull request. It runs on `pull_request_target`, so GitHub reads it from the base branch and a pull request can neither edit nor delete it. It installs the Xaden version pinned on the base branch, verifies its checksum, fetches the pull request as git objects and compares both sides with `git show`: nothing of the pull request is checked out or run. An unknown scope (no merge base, a ref that is missing) fails the run. Make the job `settings` a required status check of the default branch, next to `xaden`. A project adopted before this workflow existed gets it from `xaden project pin` as `.github/workflows/xaden-settings.yml-dist`; rename it, merge it, and add the required check.
@@ -114,12 +113,14 @@ The workflow `xaden-settings.yml` (REQ-160) makes this judgment independent of t
 On Forgejo Actions (REQ-185) the same `xaden-settings.yml` works: Forgejo also runs `pull_request_target` from the default branch, so a
 pull request cannot change its checker, and the workflow reads the timeline from the Forgejo API with `curl` instead of `gh`
 (`template/scripts/forgejo-timeline.sh` turns Forgejo's label and push entries into the events of the label rule; every push, forced or
-not, counts as a push). Add `settings` to the "Status check patterns" of the branch protection. Two differences: the automatic token
-has write permission there (the workflow runs nothing of the pull request, so no code of the pull request gets it), and the main
-workflow `xaden.yml` is not adapted to Forgejo yet. The Forgejo path is tested against the API's format, not yet on a Forgejo instance;
-the reasons are in `xaden/decisions/0002-forgejo-settings-check.md`.
+not, counts as a push). Add `settings` to the "Status check patterns" of the branch protection. One difference: the automatic token
+has write permission there (the workflow runs nothing of the pull request, so no code of the pull request gets it). The main workflow
+`xaden.yml` runs on Forgejo as well (REQ-187); the setup is in [Add Xaden to a repository](add-xaden-to-a-repository.md#on-forgejo).
+The Forgejo path ran on a self-hosted Forgejo 17 instance with its own runner (adopt, green and red pull requests, the label,
+a push after the label, a delegated check); the results are in `xaden/decisions/0003-forgejo-parity.md`, the reasons in
+`xaden/decisions/0002-forgejo-settings-check.md`.
 
-Limits: the label `xaden-settings-accepted` is as strong as the right to label (it counts only from a person other than the author, after the last push), and the settings check of `xaden.yml` is still there for a quick local result but is not what the ruleset trusts. Protect `xaden/xaden.conf`, `xaden/baselines/` and `.github/workflows/` with required review as well (CODEOWNERS and branch protection).
+Limits: the label `xaden-settings-accepted` is as strong as the right to label (it counts from anyone who may label, after the last push), and the settings check of `xaden.yml` is still there for a quick local result but is not what the ruleset trusts. A team that wants a second person can add required review for `xaden/xaden.conf`, `xaden/baselines/` and the workflow folder on its forge (CODEOWNERS and branch protection); Xaden does not require it.
 A repository that was not adopted at the merge base, and every run outside a pull request, compares nothing.
 
 In pre-commit, a `check.*` line that differs from the last commit is shown and runs only after a yes; without a terminal it is skipped, and `xaden check` runs it later.

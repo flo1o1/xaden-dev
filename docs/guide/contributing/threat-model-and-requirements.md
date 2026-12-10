@@ -5,7 +5,7 @@ What Xaden protects, what it accepts as a risk, and where its requirements live.
 ## What Xaden is, for the threat model
 
 Bash scripts and Markdown files. Maintainers and users run the scripts on their own machines (Linux, macOS) to generate projects, update them and check them. The same scripts run in
-GitHub Actions for Xaden and for every generated project. There is no server, no network service and no stored user data.
+GitHub Actions for Xaden and for every generated project, or Forgejo Actions for a project on Forgejo (REQ-187). There is no server, no network service and no stored user data.
 
 ## What is protected
 

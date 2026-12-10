@@ -16,7 +16,7 @@ case "$first_line" in
   Merge\ * | Revert\ \"* | fixup!\ * | squash!\ *) check_format=0 ;;
 esac
 
-if [ "$check_format" = "1" ] && ! printf '%s' "$first_line" | grep -Eq "$pattern"; then
+if [ "$check_format" = "1" ] && ! grep -Eq "$pattern" <<<"$first_line"; then
   die "commit message must follow Conventional Commits:
   <type>(<scope>)!: <summary up to 72 chars>
   types: feat fix refactor docs test chore perf build ci style revert

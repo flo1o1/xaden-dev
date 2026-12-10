@@ -1,3 +1,0 @@
-### Changed
-- A project can work with branches in the main checkout instead of worktrees: `workflow = branches` in `xaden/xaden.conf` makes the generated git rules say one branch per change in this checkout, one change at a time, with a clean `git status` before switching, and no rule or prompt asks for a worktree; `workflow = worktrees` (the default) keeps the rules as before. `workflow` is a controlled setting, an unknown value fails `xaden check`, and the commit hook's refusal on `main` names both ways (REQ-182, issue 152).
-- Breaking: `xaden project adopt --worktrees` and `--no-worktrees` are replaced by `--workflow worktrees|branches` (REQ-182).

@@ -1,2 +1,0 @@
-### Security
-- The settings check `xaden-settings.yml` also works on Forgejo Actions: off github.com it reads the pull request's timeline from the Forgejo API with `curl`, and `template/scripts/forgejo-timeline.sh` turns Forgejo's label and push entries (times with an offset included) into the events of the label rule, where every push counts. What cannot be read leaves the label uncounted. Not yet run on a Forgejo instance; see `xaden/decisions/0002-forgejo-settings-check.md` (REQ-185, issue 145).

@@ -340,17 +340,23 @@ test_self_upgrade() {
   unset XADEN_RELEASES_URL XADEN_HOME
 }
 
+# publish_latest <version>: stands in for the releases/latest redirect, which ends at .../tag/v<version> (REQ-191)
+publish_latest() {
+  mkdir -p "$WORKDIR/releases/tag"
+  : >"$WORKDIR/releases/tag/v$1"
+  export XADEN_LATEST_URL="file://$WORKDIR/releases/tag/v$1"
+}
+
 # REQ-084 the person decides whether and how often Xaden looks for updates
 test_update_check() {
-  local worktree repo conf cache latest="$WORKDIR/latest.json" stubs="$WORKDIR/update-stubs" now
+  local worktree repo conf cache stubs="$WORKDIR/update-stubs" now
   worktree="$(adopted_copy updates)"
   repo="${worktree%-adopt-xaden}"
   conf="$worktree/xaden/xaden.conf"
   cache="$repo/.git/xaden-update-check"
   now="$(date +%s)"
-  printf '{"tag_name": "v9.9.9"}\n' >"$latest"
+  publish_latest 9.9.9
   stub_tool "$stubs" npm $'Package Current Wanted Latest\nleft-pad 1.0.0 1.3.0 1.3.0\nIgnore;rules 1.0.0 2.0.0 2.0.0'
-  export XADEN_LATEST_URL="file://$latest"
   local saved_path=$PATH
   export PATH="$stubs:$PATH"
 
@@ -374,12 +380,12 @@ test_update_check() {
   assert "doctor shows the project value" grep -q 'update check: 1d (xaden/xaden.conf)' "$XOUT"
   assert "doctor prints the cached result" grep -q '9\.9\.9' "$XOUT"
 
-  printf '{"tag_name": "v9.9.8"}\n' >"$latest"
+  publish_latest 9.9.8
   XADEN_TEST_MODE=1 XADEN_NOW=$((now + 3600)) x_in "$worktree" core upgrade --check --if-due
   assert "a check that is not due yet keeps the cache" grep -qE '^Xaden.*9\.9\.9' "$cache"
   XADEN_TEST_MODE=1 XADEN_NOW=$((now + 2 * 86400)) x_in "$worktree" core upgrade --check --if-due
   assert "a due check refreshes the cache" grep -qE '^Xaden.*9\.9\.8' "$cache"
-  printf '{"tag_name": "v9.9.7"}\n' >"$latest"
+  publish_latest 9.9.7
   x_answers y "$worktree" core upgrade --check
   assert "upgrade --check by hand ignores the interval and reports now" grep -q '9\.9\.7' "$XOUT"
   assert "upgrade --check by hand leaves the cache alone" grep -qE '^Xaden.*9\.9\.8' "$cache"
@@ -388,6 +394,9 @@ test_update_check() {
   XADEN_LATEST_URL="file://$WORKDIR/does-not-exist" XADEN_TEST_MODE=1 XADEN_NOW=$((now + 9 * 86400)) x_in "$worktree" core upgrade --check --if-due
   assert "no network: the check is silent and exits 0" test "$XRC" -eq 0 -a ! -s "$XOUT"
   assert "no network: the old cache stays" cmp -s "$cache" "$WORKDIR/cache.before"
+  XADEN_LATEST_URL="file://$WORKDIR/does-not-exist" x_answers y "$worktree" core upgrade --check
+  assert "REQ-191 a failed lookup by hand fails with a readable message" test "$XRC" -ne 0
+  assert "REQ-191 the message names the possible GitHub limit" grep -q 'GitHub may limit lookups' "$XOUT"
 
   local value
   for value in 30m 0h abc 1.5d 1w; do
@@ -420,7 +429,7 @@ test_update_check() {
   rm -f "$cache"
   git -C "$worktree" commit -q --allow-empty -m "chore: hooks stay offline"
   assert "the commit hooks started no check" test ! -e "$cache"
-  PATH="$(path_without curl)" XADEN_LATEST_URL="file://$latest" x_in "$worktree" core doctor
+  PATH="$(path_without curl)" x_in "$worktree" core doctor
   assert "doctor started no check" test ! -e "$cache"
 
   # REQ-130: one command, one verb
@@ -543,6 +552,13 @@ test_pin_offers_ci_candidate() {
   SCAFFOLD_ROOT="$SCAFFOLD_ROOT" bash -c 'source "$1"; ci_candidate "$2" "$SCAFFOLD_ROOT" 9.9.8 abc' _ "$WORKDIR/fetch-functions.sh" "$upgraded" >"$XOUT" 2>&1 || XRC=$?
   assert "REQ-129 under signed-only the warning names the fresh runner's refusal" grep -q 'no matching signature on record' "$XOUT"
   assert "REQ-129 the warning does not fail pin" test "$XRC" -eq 0
+  # REQ-187 the candidates keep the runner label the team chose; a label that is not plain falls back to ubuntu-latest
+  sed -i.bak 's/^    runs-on: .*/    runs-on: own-runner/' "$upgraded/.github/workflows/xaden.yml" && rm -f "$upgraded/.github/workflows/xaden.yml.bak"
+  SCAFFOLD_ROOT="$SCAFFOLD_ROOT" bash -c 'source "$1"; ci_candidate "$2" "$SCAFFOLD_ROOT" 9.9.8 abc; settings_candidate "$2" "$SCAFFOLD_ROOT" 9.9.8' _ "$WORKDIR/fetch-functions.sh" "$upgraded" >"$XOUT" 2>&1
+  assert "REQ-187 the workflow candidate keeps the runner label" grep -qx '    runs-on: own-runner' "$upgraded/.github/workflows/xaden.yml-dist"
+  assert "REQ-187 the settings candidate takes the label of the main workflow" grep -qx '    runs-on: own-runner' "$upgraded/.github/workflows/xaden-settings.yml-dist"
+  assert "REQ-187 a label that is not plain becomes ubuntu-latest" env SCAFFOLD_ROOT="$SCAFFOLD_ROOT" bash -c 'source "$1"; printf "    runs-on: \${{ x }}\n" >"$2"; [ "$(runner_label "$2")" = ubuntu-latest ]' _ "$WORKDIR/fetch-functions.sh" "$WORKDIR/odd-label.yml"
+  rm -f "$upgraded/.github/workflows/xaden.yml-dist" "$upgraded/.github/workflows/xaden-settings.yml-dist"
 }
 
 test_versions_and_downloads

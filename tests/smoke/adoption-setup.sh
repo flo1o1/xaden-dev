@@ -470,27 +470,35 @@ test_reuse_of_existing_tooling() {
   x_in "$worktree" project remove --yes
   assert "REQ-141 remove takes the candidate away again" test ! -e "$worktree/.github/CODEOWNERS-dist"
 
-  # REQ-178 one author: adopt offers settings-review = solo; several authors: it asks nothing
+  # REQ-186 a Forgejo origin: the workflows and the CODEOWNERS candidate go where Forgejo reads them
+  local forge="$WORKDIR/repos/on-forgejo" lib="$SCAFFOLD_ROOT/template/scripts/lib.sh"
+  make_repo "$forge" bare-python
+  git -C "$forge" remote add origin https://git.example.org/team/app.git
+  x_in "$forge" project adopt --yes --codeowner @team/reviewers
+  worktree="$forge-adopt-xaden"
+  assert "REQ-186 the workflows go to .forgejo/workflows" bash -c 'test -f "$1/.forgejo/workflows/xaden.yml" && test -f "$1/.forgejo/workflows/xaden-settings.yml" && test ! -e "$1/.github"' _ "$worktree"
+  assert "REQ-186 the footprint lists them" grep -qx 'file .forgejo/workflows/xaden.yml' "$worktree/xaden/footprint.txt"
+  assert "REQ-186 the CODEOWNERS candidate holds regular expressions" bash -c 'grep -qxF "^xaden/xaden\\.conf\$ @team/reviewers" "$1" && grep -qxF "^\\.forgejo/workflows/.* @team/reviewers" "$1"' _ "$worktree/.forgejo/CODEOWNERS-dist"
+  x_in "$worktree" project remove --yes
+  assert "REQ-186 remove takes them away again" test ! -e "$worktree/.forgejo"
+  assert "REQ-186 github.com over ssh is github" bash -c 'source "$1"; git -C "$2" remote set-url origin git@github.com:team/app.git; [ "$(project_forge "$2")" = github ]' _ "$lib" "$forge"
+  assert "REQ-186 a local origin is github" bash -c 'source "$1"; git -C "$2" remote set-url origin /srv/git/app.git; [ "$(project_forge "$2")" = github ]' _ "$lib" "$forge"
+  assert "REQ-186 a self-hosted host with a port is forgejo" bash -c 'source "$1"; git -C "$2" remote set-url origin ssh://git@git.example.org:2222/team/app.git; [ "$(project_forge "$2")" = forgejo ]' _ "$lib" "$forge"
+  assert "REQ-186 the forge key wins over the remote" bash -c 'source "$1"; mkdir -p "$2/xaden"; printf "forge = github\n" >"$2/xaden/xaden.conf"; [ "$(project_forge "$2")" = github ]' _ "$lib" "$forge"
+  assert "REQ-186 another forge value stops" bash -c 'source "$1"; printf "forge = gitlab\n" >"$2/xaden/xaden.conf"; ! (project_forge "$2") 2>/dev/null' _ "$lib" "$forge"
+  make_repo "$forge" bare-python
+  mkdir -p "$forge/.forgejo/workflows" && printf 'on: push\n' >"$forge/.forgejo/workflows/build.yml"
+  x_in "$forge" project adopt --scan
+  assert "REQ-186 the scan names Forgejo Actions" grep -q 'CI .*forgejo-actions' "$XOUT"
+
+  # REQ-190 adopt neither asks about nor writes settings-review; the old option stops with a pointer
   local solo="$WORKDIR/repos/solo-author"
   make_repo "$solo" bare-python
   x_answers y "$solo" project adopt --plan --skip-ci
-  assert "REQ-178 a single-author history gets the question" grep -q 'settings-review = solo.*self-review' "$XOUT"
-  assert "REQ-178 the plan shows the line after a yes" grep -q '^+settings-review = solo$' "$XOUT"
-  x_answers n "$solo" project adopt --plan --skip-ci
-  assert "REQ-178 a no writes no line" bash -c '! grep -q "^+settings-review" "$1"' _ "$XOUT"
-  x_in "$solo" project adopt --yes --skip-ci
-  assert "REQ-178 --yes sets nothing without the question" bash -c '! grep -q "^settings-review" "$1"' _ "$solo-adopt-xaden/xaden/xaden.conf"
-  assert "REQ-178 --yes names the option instead" grep -q -- '--settings-review solo' "$XOUT"
-  make_repo "$solo" bare-python
-  x_in "$solo" project adopt --yes --skip-ci --settings-review solo
-  assert "REQ-178 --settings-review solo writes the line" grep -qx 'settings-review = solo' "$solo-adopt-xaden/xaden/xaden.conf"
-  x_in "$solo" project adopt --plan --settings-review maybe
-  assert "REQ-178 another value stops adopt" test "$XRC" -ne 0
-  local team="$WORKDIR/repos/team-authors"
-  make_repo "$team" bare-python
-  git -C "$team" -c core.hooksPath=/dev/null commit -q --allow-empty --author 'Other Person <other@example.org>' -m "feat: third"
-  x_answers y "$team" project adopt --plan --skip-ci
-  assert "REQ-178 several authors get no question" bash -c '! grep -q "settings-review" "$1"' _ "$XOUT"
+  assert "REQ-190 adopt does not mention settings-review" bash -c '! grep -q "settings-review" "$1"' _ "$XOUT"
+  x_in "$solo" project adopt --plan --settings-review solo
+  assert "REQ-190 --settings-review stops adopt" test "$XRC" -ne 0
+  assert "REQ-190 and names the removal" grep -q -- '--settings-review was removed' "$XOUT"
   assert "REQ-141 without the option no candidate is written" test ! -e "$plain-adopt-xaden/.github/CODEOWNERS-dist"
 }
 

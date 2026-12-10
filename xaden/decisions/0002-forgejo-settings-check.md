@@ -32,4 +32,5 @@ push, which is a firmer "after the last push" than a commit date.
 
 - Not yet run on a Forgejo instance: the conversion is tested against the documented and observed format, the workflow
   is not. The guide says so.
-- The main workflow `xaden.yml` is not ported here; it uses GitHub actions by commit hash. That is a separate change.
+- The main workflow `xaden.yml` is not ported here; it uses GitHub actions by commit hash. That is a separate change, decided in
+  0003 (REQ-187).

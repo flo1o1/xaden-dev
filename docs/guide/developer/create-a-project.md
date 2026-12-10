@@ -39,7 +39,7 @@ In a terminal, `create` asks for the remote Git URL, so the project is connected
 | A README, `VERSION` and `CHANGELOG.md` | the project root |
 | A security policy and a threat model to fill in during the kickoff | `SECURITY.md` and `xaden/threat-model.md` |
 | Git hooks that run the checks before each commit | `.git/hooks` of this clone |
-| A CI workflow that runs the same checks | `.github/workflows/xaden.yml` |
+| A CI workflow that runs the same checks | `.github/workflows/xaden.yml` (`.forgejo/workflows/` once the remote is a Forgejo host) |
 | The pinned Xaden version and the mode of the checks (`strict`) | `xaden/xaden.conf` |
 
 Nothing is copied from the Xaden folder into the project. The tooling stays in the installed Xaden, and the project

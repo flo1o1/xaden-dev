@@ -47,10 +47,9 @@ Without a terminal (a script, a CI job) `xaden project adopt` stops after the pl
 - A short marked block in `AGENTS.md`. Text you wrote there stays untouched.
 - Slash commands for the assistants your team uses, one file for each prompt and nothing else: Claude Code `.claude/commands/<name>.md`, GitHub Copilot `.github/prompts/<name>.prompt.md`, Mistral Vibe and Codex CLI `.agents/skills/<name>/SKILL.md` (one skill that both read). Xaden offers an assistant when it finds a file or folder of its own (`.claude/`, `.github/copilot-instructions.md` or `.github/prompts/`, `.vibe/`, `.codex/`); `--assistants claude,copilot,vibe,codex` answers in advance. A file of the same name that exists already stays as it is.
 - For Claude Code users, `CLAUDE.md` with the single line `@AGENTS.md`, or that line added to an existing `CLAUDE.md` that lacks it. Xaden pre-selects Claude when it finds `CLAUDE.md` or `.claude/` and asks you to confirm; `--assistants claude` answers in advance.
-- A separate workflow, `.github/workflows/xaden.yml`, in its own commit. It installs the pinned Xaden version, verifies its checksum, runs `xaden check --strict` and checks the messages of the commits the push or pull request brings (`xaden verify-commits --ci`). Your existing workflows are not edited. `--skip-ci` leaves it out.
+- A separate workflow, `.github/workflows/xaden.yml` (`.forgejo/workflows/xaden.yml` on Forgejo, see [On Forgejo](#on-forgejo)), in its own commit. It installs the pinned Xaden version, verifies its checksum, runs `xaden check --strict` and checks the messages of the commits the push or pull request brings (`xaden verify-commits --ci`). Your existing workflows are not edited. `--skip-ci` leaves it out.
 - The way changes are worked on, `workflow` in `xaden/xaden.conf` (REQ-182). `worktrees` (the default): one worktree per change, and a `worktrees/` folder in its own commit where they live; a single `worktrees/.gitignore` makes git ignore everything in it. `branches`: one branch at a time in the main checkout, for a project whose running system sees only that folder (a container with a bind mount, fixed ports, a local database, a device); the generated rules then never ask for a worktree, and a second change waits until the first is pushed. `--workflow worktrees` or `--workflow branches` answers in advance; `--yes` and no terminal keep `worktrees` without the folder. Changing `workflow` later is reviewed like `mode`: run `xaden project rules` after it.
-- On request, a candidate `.github/CODEOWNERS-dist` in its own commit (REQ-141): `xaden/xaden.conf`, `xaden/baselines/`, `AGENTS.md` and `.github/workflows/` assigned to the owner you name with `--codeowner @user` (or `@org/team`), or type at the question. Xaden never guesses the owner and never writes `CODEOWNERS` itself; merge the lines into yours. It bites only with the branch settings in [Make the owners bite](#make-the-owners-bite).
-- On request, `settings-review = solo` in `xaden/xaden.conf` (REQ-178). When the history has at most one commit author, Xaden asks whether the author may accept their own check-settings changes (see [What Xaden checks](what-xaden-checks.md)). That is a self-review: it keeps the pause and the record, not a second pair of eyes. `--settings-review solo` answers yes in advance, `--settings-review team` no; with `--yes` or without a terminal nothing is set and Xaden names the option.
+- On request, a candidate `.github/CODEOWNERS-dist` (`.forgejo/CODEOWNERS-dist` on Forgejo) in its own commit (REQ-141): `xaden/xaden.conf`, `xaden/baselines/`, `AGENTS.md` and `.github/workflows/` assigned to the owner you name with `--codeowner @user` (or `@org/team`), or type at the question. Xaden never guesses the owner and never writes `CODEOWNERS` itself; merge the lines into yours. It bites only with the branch settings in [Make the owners bite](#make-the-owners-bite).
 - Xaden's checks in your git hooks, chained into the hook manager you have (see [Hooks and CI that do not fit](#hooks-and-ci-that-do-not-fit)).
 
 Your `README.md`, `docs/`, `scripts/`, `CHANGELOG.md` and build files are never changed.
@@ -127,6 +126,41 @@ A `CODEOWNERS` entry only asks for a review; the repository settings make it bin
 branch ruleset, or branch protection) turn on "Require a pull request before merging", "Require review from Code Owners" and
 "Require status checks to pass" with the Xaden workflow's check as a required one. Without these, one contributor can still
 change `xaden/xaden.conf`, a baseline or the workflow alone. Xaden cannot set them for you; they need repository admin rights.
+
+## On Forgejo
+
+Xaden works the same way on a Forgejo instance, Codeberg or your own (REQ-186 to REQ-188). It takes the forge from the host of
+`origin`: `github.com` is GitHub, any other host Forgejo, and a repository without a remote GitHub. When that guess is wrong, for
+example on a GitHub Enterprise host, set `forge = github` or `forge = forgejo` in `xaden/xaden.conf`.
+
+On Forgejo, adopt writes the workflows to `.forgejo/workflows/` and the CODEOWNERS candidate to `.forgejo/CODEOWNERS-dist`. Forgejo
+reads `.github/workflows/` only when `.forgejo/workflows/` is missing, so a project that keeps its own workflows under `.github/`
+moves them, or moves Xaden's two files there; `xaden project pin` updates them wherever `xaden.yml` is. The CODEOWNERS rules are
+regular expressions (`^xaden/xaden\.conf$`), not the patterns GitHub uses.
+
+Before the first pull request:
+
+1. Turn on Actions in the repository settings and register a runner (Forgejo's runner guide). On a self-hosted instance the
+   runner needs to reach github.com for the Xaden release, ShellCheck and gitleaks, PyPI for Semgrep, Bandit and pip-audit, and
+   the action mirror: data.forgejo.org, or what the instance sets as `DEFAULT_ACTIONS_URL`. The pinned `actions/checkout`,
+   `actions/setup-python` and `actions/setup-node` commits are on data.forgejo.org.
+2. Set `runs-on` in `xaden.yml` and `xaden-settings.yml` to a label of your runner; adopt writes `ubuntu-latest`. `xaden project
+   pin` keeps the label, so it never causes a `-dist` file. Tell actionlint about the label, or `xaden check` fails on it: a file
+   `.github/actionlint.yaml` with `self-hosted-runner:`, `labels:` and your label as a list item. Forgejo reads only the workflows
+   under `.forgejo/`, so this file does not start anything. Forgejo also warns that it does not support the `permissions:` field
+   of both workflows and runs them anyway; the token's rights come from the instance.
+3. Merge the adopt pull request, then protect the default branch. Not before: `xaden-settings.yml` runs from the default branch, so
+   its check reports only once the file is there. In the branch protection turn on "Enable status check" and add the checks of both
+   workflows to the "Status check patterns". Forgejo names a check `<workflow> / <job> (<event>)`, so `xaden / xaden (*)` and
+   `xaden-settings / settings (*)` match them. Turn on the review rules and code owners as in [Make the owners bite](#make-the-owners-bite).
+4. Install [tea](https://gitea.com/gitea/tea) and log in once with `tea login add`, using an access token with "Read and write" for
+   repository and issue and "Read" for user. tea 0.16 needs git's English messages outside a repository; if it stops with a
+   translated `git rev-parse` error there, prefix the command with `LC_ALL=C`. With it `xaden check` shows the result of a
+   delegated CI job, and adopt offers to open the pull request. Without it both say what to do by hand; nothing fails.
+
+Upgrading from 0.10.0 on a runner with jq 1.6 (Ubuntu 22.04 images): the job `settings` runs the Xaden of the default branch, and
+in 0.10.0 the label does not count there. The pull request of `xaden project pin` therefore stays red after the label; a repository
+admin merges that one pull request with the override of the branch protection. From 0.10.1 on the label works.
 
 ## Take it out again
 

@@ -172,6 +172,9 @@ check_mapped_commands() {
   if [ "$(conf_get "$conf" commit-convention conventional)" = other ]; then
     tip "commit-convention is 'other', so the Refs: checks only advise; set commit-convention = conventional in xaden/xaden.conf to enforce them"
   fi
+  if [ -n "$(conf_get "$conf" settings-review)" ]; then
+    tip "settings-review in xaden/xaden.conf has no effect any more: the author may always add the label (REQ-190); delete the line"
+  fi
   expected="$(conf_get "$conf" expect)"
   # No "expect" line (a project that began empty): the stack that appeared decides.
   if [ -z "$expected" ] && ! grep -q '^expect' "$conf"; then expected="$(detected_kinds | tr ' ' ',')"; fi
@@ -226,18 +229,19 @@ delegated_job_exists() {
 }
 
 # delegated_job_state <job-id>: what this machine can tell about the job's result for HEAD (REQ-184). A job
-# is matched by its id or a name equal to it (a matrix job: "<id> (...)").
+# is matched by its id or a name equal to it (a matrix job: "<id> (...)"). GitHub is read with gh, Forgejo with tea (REQ-188).
 delegated_job_state() {
-  local job=$1 commit runs id results=""
+  local job=$1 forge tool commit results
   if [ -n "${CI:-}" ]; then printf 'runs in this CI'; return 0; fi
-  has_command gh || { printf 'not verified (gh not available)'; return 0; }
+  forge="$(project_forge "$ROOT")"
+  if [ "$forge" = forgejo ]; then tool=tea; else tool=gh; fi
+  has_command "$tool" || { printf 'not verified (%s not available)' "$tool"; return 0; }
   commit="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)" || { printf 'not verified (no commit)'; return 0; }
-  runs="$(cd "$ROOT" && gh run list --commit "$commit" --json databaseId --jq '.[].databaseId' 2>/dev/null)" ||
-    { printf 'not verified (gh could not read the runs)'; return 0; }
-  for id in $runs; do
-    results="$results$(cd "$ROOT" && gh run view "$id" --json jobs \
-      --jq ".jobs[] | select(.name == \"$job\" or (.name | startswith(\"$job (\"))) | (.conclusion // \"\") + \"/\" + .status" 2>/dev/null)"$'\n'
-  done
+  if [ "$forge" = forgejo ]; then
+    results="$(forgejo_job_results "$job" "$commit")" || { printf 'not verified (tea could not read the statuses)'; return 0; }
+  else
+    results="$(github_job_results "$job" "$commit")" || { printf 'not verified (gh could not read the runs)'; return 0; }
+  fi
   # one "<conclusion>/<status>" line per run of the job
   if ! grep -q / <<<"$results"; then printf 'not run for this commit'
   elif grep -qE '^(failure|cancelled|timed_out|action_required|startup_failure)/' <<<"$results"; then printf 'failed'
@@ -245,6 +249,36 @@ delegated_job_state() {
   elif grep -q / <<<"$(grep -v '^success/' <<<"$results")"; then printf 'not passed (skipped or neutral)'
   else printf 'passed'
   fi
+}
+
+# github_job_results <job-id> <commit>: "<conclusion>/<status>" for each run of the job on the commit, read with gh.
+github_job_results() {
+  local job=$1 runs id
+  runs="$(cd "$ROOT" && gh run list --commit "$2" --json databaseId --jq '.[].databaseId' 2>/dev/null)" || return 1
+  for id in $runs; do
+    (cd "$ROOT" && gh run view "$id" --json jobs \
+      --jq ".jobs[] | select(.name == \"$job\" or (.name | startswith(\"$job (\"))) | (.conclusion // \"\") + \"/\" + .status" 2>/dev/null)
+    echo
+  done
+}
+
+# forgejo_job_results <job-id> <commit>: the same lines from the combined commit status Forgejo Actions writes, one
+# status per context "<workflow> / <job> (<event>)", read with tea (REQ-188).
+# shortcut: pairs "status" and "context" by their order in each status object, which Forgejo's API keeps; a JSON
+# parser would be safer, but jq is not a prerequisite of Xaden.
+forgejo_job_results() {
+  local job=$1 body
+  body="$(cd "$ROOT" && tea api "/repos/{owner}/{repo}/commits/$2/status" 2>/dev/null)" || return 1
+  grep -q '"statuses"' <<<"$body" || return 1
+  grep -oE '"(status|context)":"[^"]*"' <<<"$body" | awk -v job="$job" -F'"' '
+    $2 == "status" { state = $4; next }
+    $2 == "context" { name = $4; sub(/^[^\/]*\/ /, "", name)
+      if (name == job || index(name, job " (") == 1) {
+        if (state == "success") print "success/completed"
+        else if (state == "failure" || state == "error") print "failure/completed"
+        else if (state == "pending") print "/pending"
+        else print "neutral/completed"
+      } }'
 }
 
 # check_delegated: the checks a project runs only in its CI (delegate.<kind> = ci:<job-id>); never counted as passed (REQ-184).

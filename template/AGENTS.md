@@ -56,7 +56,7 @@ Before change touching input, auth, data, files, network, secrets, dependencies,
 
 ## 7. Versioning and git
 
-- Human owns every change (REQ-110). Assistant opens PR and never merges it, by `gh pr merge` or any other route, unless user tells it to in that session; covers named PR only. Commit author stays human: `Co-Authored-By` discloses assistant part and does not replace the author. `Signed-off-by` (`git commit -s`) is optional, never required.
+- Human owns every change (REQ-110). Assistant opens PR and never merges it, by any route, unless user tells it to in that session; covers named PR only. Commit author stays human: `Co-Authored-By` discloses assistant part and does not replace the author. `Signed-off-by` (`git commit -s`) is optional, never required.
 - Before branch/commit/push, read `docs/rules/git.md`.
 
 ## 8. Documentation (mandatory)

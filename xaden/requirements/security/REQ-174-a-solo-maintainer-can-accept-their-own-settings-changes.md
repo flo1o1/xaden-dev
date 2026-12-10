@@ -3,8 +3,8 @@ id: REQ-174
 type: quality
 epic: security
 priority: should
-status: done
-updated: 2026-11-13
+status: dropped
+updated: 2026-12-08
 ---
 
 # A solo maintainer can accept their own settings changes
@@ -19,3 +19,5 @@ A project with one maintainer can accept a change of its check settings. Today t
 - Given `settings-review` missing, `team`, or any other value, then the label still counts only from someone other than the author (REQ-160 unchanged).
 - Given a pull request that adds or changes `settings-review`, then the workflow reads the value from the base branch, so the change itself is judged by the old value, and `check-settings.sh` reports the line as a changed setting.
 - Given the guide "What Xaden checks", then it documents `settings-review = solo` and says that it makes the label a self-review.
+
+Dropped by REQ-190: the label counts from the author in every project, so there is no `settings-review` setting.

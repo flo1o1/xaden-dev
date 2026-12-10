@@ -9,8 +9,8 @@ other check. Ask the user before installing anything (the rules in AGENTS.md req
 
 | Tool | Fits when | Catches | Adopt | `xaden check` then |
 |------|-----------|---------|-------|-------------------------|
-| [actionlint](https://github.com/rhysd/actionlint) | `.github/workflows/` exists | Workflow syntax and expression errors before CI runs them | Install the binary | Lints workflow files (also before each commit) |
-| [zizmor](https://github.com/zizmorcore/zizmor) | `.github/workflows/` exists | Workflow security problems: template injection, leaked credentials, cache poisoning | Install the binary | Audits workflow files offline (also before each commit) |
+| [actionlint](https://github.com/rhysd/actionlint) | `.github/workflows/` or `.forgejo/workflows/` exists | Workflow syntax and expression errors before CI runs them | Install the binary | Lints workflow files (also before each commit) |
+| [zizmor](https://github.com/zizmorcore/zizmor) | `.github/workflows/` or `.forgejo/workflows/` exists | Workflow security problems: template injection, leaked credentials, cache poisoning | Install the binary | Audits workflow files offline (also before each commit) |
 | [jscpd](https://github.com/kucherenko/jscpd) | Source code exists | Copy-pasted code (CC-03) | Install jscpd (global or dev dependency) and add `.jscpd.json` | Fails when duplication exceeds `threshold` |
 | [vulture](https://github.com/jendrikseipp/vulture) | Python | Unused functions, classes, variables, imports | Add to `requirements-dev.txt`; add `[tool.vulture]` to `pyproject.toml` | Runs `vulture` with that configuration |
 | [knip](https://knip.dev) | Node | Unused files, exports and dependencies | `npm install --save-dev knip`; `npm pkg set scripts.deadcode=knip` | Runs `npm run deadcode` |

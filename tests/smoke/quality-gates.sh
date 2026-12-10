@@ -257,6 +257,16 @@ test_delegated_checks() {
   assert "REQ-184 a running job is pending" bash -c "cd '$DEMO' && PATH='$fakes:$PATH' FAKE_GH_JOB=/in_progress env -u CI '$DEMO_TOOLS/check.sh' 2>&1 | grep -q 'DELEGATED: e2e (CI job xaden: pending)'"
   assert "REQ-184 without gh the state is not verified" bash -c "cd '$DEMO' && PATH='$nogh' env -u CI '$DEMO_TOOLS/check.sh' 2>&1 | grep -q 'DELEGATED: e2e (CI job xaden: not verified (gh not available))'"
   assert "REQ-184 in CI the job runs alongside" bash -c "cd '$DEMO' && CI=true '$DEMO_TOOLS/check.sh' 2>&1 | grep -q 'DELEGATED: e2e (CI job xaden: runs in this CI)'"
+  # REQ-188 on Forgejo, tea reads the combined commit status; the context is "<workflow> / <job> (<event>)"
+  # shellcheck disable=SC2016 # the fake tea script is written literally; its variables expand when it runs
+  printf '#!/bin/sh\n[ -z "$FAKE_TEA_FAIL" ] || exit 1\nprintf %%s "{\\"state\\":\\"x\\",\\"statuses\\":[{\\"id\\":1,\\"status\\":\\"${FAKE_TEA_STATE:-success}\\",\\"context\\":\\"xaden / xaden (pull_request)\\",\\"creator\\":{\\"login\\":\\"a\\"}}]}"\n' >"$fakes/tea"
+  chmod +x "$fakes/tea"
+  printf 'forge = forgejo\n' >>"$conf"
+  assert "REQ-188 on Forgejo a passed job is read with tea" bash -c "cd '$DEMO' && PATH='$fakes:$PATH' env -u CI '$DEMO_TOOLS/check.sh' 2>&1 | grep -q 'DELEGATED: e2e (CI job xaden: passed)'"
+  assert "REQ-188 a failed status is named" bash -c "cd '$DEMO' && PATH='$fakes:$PATH' FAKE_TEA_STATE=failure env -u CI '$DEMO_TOOLS/check.sh' 2>&1 | grep -q 'DELEGATED: e2e (CI job xaden: failed)'"
+  assert "REQ-188 tea that cannot read is not verified" bash -c "cd '$DEMO' && PATH='$fakes:$PATH' FAKE_TEA_FAIL=1 env -u CI '$DEMO_TOOLS/check.sh' 2>&1 | grep -q 'DELEGATED: e2e (CI job xaden: not verified (tea could not read the statuses))'"
+  assert "REQ-188 without tea the state is not verified" bash -c "cd '$DEMO' && PATH='$(path_without tea)' env -u CI '$DEMO_TOOLS/check.sh' 2>&1 | grep -q 'DELEGATED: e2e (CI job xaden: not verified (tea not available))'"
+  edit_file "$conf" '/^forge = forgejo$/d'
   edit_file "$conf" 's/^delegate.e2e = ci:xaden$/delegate.e2e = ci:nosuch/'
   assert_fails_with "REQ-184 a missing CI job fails the strict run" "no workflow under .github/workflows or .forgejo/workflows has" \
     bash -c "cd '$DEMO' && PATH='$nogh' env -u CI '$DEMO_TOOLS/check.sh' --strict"
@@ -408,6 +418,13 @@ test_ci_credentials() {
     assert "$(basename "$workflow"): checkout does not persist credentials" \
       test "$(grep -c 'uses: actions/checkout@' "$workflow")" = "$(grep -c 'persist-credentials: false' "$workflow")"
   done
+  # REQ-187: the generated workflows run on a Forgejo runner too: no sudo, the token header for the forge they run on
+  # shellcheck disable=SC2016 # the program is single-quoted on purpose: $1 is its argument
+  assert "adopted workflows install their tools without sudo" \
+    bash -c '! grep -n "sudo " "$1/scripts/adopt/ci.yml" "$1/scripts/adopt/settings-gate.yml" | grep -v "# no sudo"' _ "$SCAFFOLD_ROOT"
+  # shellcheck disable=SC2016 # the pattern names a literal ${GITHUB_SERVER_URL} in the workflow
+  assert "the settings workflow sends the token header to the forge it runs on" \
+    grep -q 'http\.\${GITHUB_SERVER_URL}/\.extraheader' "$SCAFFOLD_ROOT/scripts/adopt/settings-gate.yml"
   # REQ-106: a tag archive unpacks into xaden-dev-<version>, the repository name, not xaden-<version>
   assert "adopted ci.yml enters the folder the tag archive unpacks into" \
     test "$(grep -c 'RUNNER_TEMP/xaden-[$]{' "$SCAFFOLD_ROOT/scripts/adopt/ci.yml")" = 0
@@ -563,9 +580,11 @@ test_area_selection() {
   assert "REQ-114 the gate fails on a failed or cancelled area job" grep -q 'a smoke area did not pass' "$ci"
   assert "REQ-114 the gate runs even when a needed job failed" awk '/^  check:/{f=1} f&&/if: always\(\)/{ok=1} END{exit !ok}' "$ci"
   assert "REQ-114 a run on main runs all areas" grep -q 'EVENT_NAME" = pull_request' "$ci"
+  assert "REQ-192 a pull request runs the smoke areas and the fast checks on ubuntu only, main on both systems" \
+    test "$(grep -cF "pull_request' && '[\"ubuntu-latest\"]' || '[\"ubuntu-latest\", \"macos-latest\"]'" "$ci")" -eq 2
 }
 
-# REQ-160 the label accepts changed settings only from someone other than the author, after the last push
+# REQ-160, REQ-190 the label accepts changed settings when it was added after the last push, by anyone
 test_label_accepted() {
   local script="$TPL/scripts/label-accepted.sh" timeline="$WORKDIR/timeline.json"
   if ! command -v jq >/dev/null 2>&1; then
@@ -576,18 +595,13 @@ test_label_accepted() {
   ev() { printf '{"event":"%s","label":{"name":"%s"},"actor":{"login":"%s"},"created_at":"%s"}' "$1" "$2" "$3" "$4"; }
   printf '[%s]' "$(ev labeled xaden-settings-accepted Reviewer 2001-09-10T00:00:00Z)" >"$timeline"
   assert "REQ-160 a label from another person after the push counts" test "$("$script" "$timeline" Author 1000000000)" = true
-  assert "REQ-160 the person's name compares without case" test "$("$script" "$timeline" REVIEWER 1000000000)" = false
-  assert "REQ-160 a label from the author does not count" test "$("$script" "$timeline" Reviewer 1000000000)" = false
-  assert "REQ-174 settings-review solo counts a label from the author" test "$("$script" "$timeline" Reviewer 1000000000 xaden-settings-accepted solo)" = true
-  assert "REQ-174 settings-review team keeps the author out" test "$("$script" "$timeline" Reviewer 1000000000 xaden-settings-accepted team)" = false
-  assert "REQ-174 an unknown settings-review value means team" test "$("$script" "$timeline" Reviewer 1000000000 xaden-settings-accepted SOLO)" = false
-  assert "REQ-174 solo still needs a label after the last push" test "$("$script" "$timeline" Reviewer 1000999999 xaden-settings-accepted solo)" = false
+  assert "REQ-190 a label from the author counts" test "$("$script" "$timeline" Reviewer 1000000000)" = true
+  assert "REQ-190 the review argument of an older workflow is ignored" test "$("$script" "$timeline" Reviewer 1000000000 xaden-settings-accepted team)" = true
   assert "REQ-160 a label from before the last push does not count" test "$("$script" "$timeline" Author 1000999999)" = false
     printf '[%s,%s]' "$(ev labeled xaden-settings-accepted Reviewer 2001-09-10T00:00:00Z)" "$(ev head_ref_force_pushed "" Author 2001-09-11T00:00:00Z | sed 's/"label":{"name":""}/"label":null/')" >"$timeline"
   assert "REQ-160 a force push after the label does not count" test "$("$script" "$timeline" Author 1000000000)" = false
   printf '[%s,%s]' "$(ev labeled xaden-settings-accepted Reviewer 2001-09-10T00:00:00Z)" "$(ev unlabeled xaden-settings-accepted Reviewer 2001-09-10T01:00:00Z)" >"$timeline"
   assert "REQ-160 a removed label does not count" test "$("$script" "$timeline" Author 1000000000)" = false
-  assert "REQ-174 solo: a removed label does not count" test "$("$script" "$timeline" Author 1000000000 xaden-settings-accepted solo)" = false
   printf '[%s,%s]' "$(ev labeled xaden-settings-accepted Author 2001-09-10T00:00:00Z)" "$(ev labeled xaden-settings-accepted Reviewer 2001-09-10T02:00:00Z)" >"$timeline"
   assert "REQ-160 the latest labeling decides" test "$("$script" "$timeline" Author 1000000000)" = true
   printf '[%s]' "$(ev labeled other-label Reviewer 2001-09-10T00:00:00Z)" >"$timeline"
@@ -596,8 +610,12 @@ test_label_accepted() {
   assert "REQ-160 paginated output (several arrays) is read" test "$("$script" "$timeline" Author 1000000000)" = true
   printf 'not json' >"$timeline"
   assert "REQ-160 unreadable JSON is not accepted" test "$("$script" "$timeline" Author 1000000000)" = false
+  # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 and $2 are its arguments
+  assert "REQ-185 a jq error shows as a warning" bash -c '"$1" "$2" Author 1000000000 2>&1 >/dev/null | grep -q "^WARNING: label rule: "' _ "$script" "$timeline"
+  # label, def, reduce and the other jq keywords cannot be variable names in jq 1.6 (Ubuntu 22.04 runners)
+  # shellcheck disable=SC2016 # the bash -c script is single-quoted on purpose: $1 is its argument
+  assert "REQ-185 no jq program names a variable after a jq keyword" bash -c '! grep -rEn -- "--arg(json)? +(label|def|if|then|elif|else|end|as|reduce|foreach|try|catch|import|include|and|or|not|__loc__) " "$1/template/scripts" "$1/scripts"' _ "$SCAFFOLD_ROOT"
   assert "REQ-160 a missing file is not accepted" test "$("$script" "$WORKDIR/none.json" Author 1000000000)" = false
-  assert "REQ-160 a bad author name is not accepted" test "$("$script" "$timeline" 'a b;c' 1000000000)" = false
   assert "REQ-160 a bad commit time is not accepted" test "$("$script" "$timeline" Author soon)" = false
   assert "REQ-160 missing arguments are not accepted" test "$("$script" 2>/dev/null)" = false
   # REQ-185 a Forgejo timeline (shape seen on codeberg.org) goes through forgejo-timeline.sh into the same rule
@@ -606,7 +624,7 @@ test_label_accepted() {
   fjpush() { printf '{"type":"pull_push","body":"{\\"is_force_push\\":%s}","label":null,"user":{"login":"Author"},"created_at":"%s"}' "$1" "$2"; }
   printf '[%s,{"type":"comment","body":"hi","user":{"login":"x"},"created_at":"2001-09-10T00:00:00Z"}]' "$(fj 1 xaden-settings-accepted Reviewer 2001-09-10T00:00:00+02:00)" >"$timeline"
   assert "REQ-185 a Forgejo label from another person after the push counts" test "$("$forgejo" "$timeline" | "$script" - Author 1000000000)" = true
-  assert "REQ-185 a Forgejo label from the author does not count" test "$("$forgejo" "$timeline" | "$script" - Reviewer 1000000000)" = false
+  assert "REQ-190 a Forgejo label from the author counts" test "$("$forgejo" "$timeline" | "$script" - Reviewer 1000000000)" = true
   printf '[%s]\n[%s]' "$(fj 1 xaden-settings-accepted Reviewer 2001-09-10T00:00:00Z)" "$(fj '' xaden-settings-accepted Reviewer 2001-09-10T01:00:00Z)" >"$timeline"
   assert "REQ-185 a Forgejo label removed on a later page does not count" test "$("$forgejo" "$timeline" | "$script" - Author 1000000000)" = false
   printf '[%s,%s]' "$(fj 1 xaden-settings-accepted Reviewer 2001-09-10T00:00:00Z)" "$(fjpush false 2001-09-11T00:00:00Z)" >"$timeline"

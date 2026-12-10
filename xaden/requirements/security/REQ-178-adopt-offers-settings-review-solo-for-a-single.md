@@ -3,8 +3,8 @@ id: REQ-178
 type: job
 epic: security
 priority: should
-status: done
-updated: 2026-12-03
+status: dropped
+updated: 2026-12-08
 paths: scripts/adopt.sh, scripts/adopt-lib.sh
 ---
 
@@ -23,3 +23,5 @@ When I adopt Xaden in a repository that only I have committed to, I want `xaden 
 - Given `--settings-review solo`, then the line is written without the question; `--settings-review team` writes nothing and asks nothing; any other value stops adopt with an error.
 
 Refs: issue 154 (flo1o1/xaden-dev), follow-up of REQ-174.
+
+Dropped by REQ-190: the label counts from the author in every project, so there is no `settings-review` setting.

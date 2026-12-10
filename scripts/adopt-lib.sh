@@ -24,7 +24,6 @@ ADOPT_PRESET=""        # stack whose preset the person accepted, or empty
 ADOPT_WORKFLOW=worktrees  # worktrees or branches (REQ-182)
 PRESET_ONLY=""         # add-preset --only: comma separated tools of the preset, or empty: all (REQ-181)
 ADOPT_WORKTREES=0      # 1 when the person wants a worktrees/ folder
-ADOPT_SETTINGS_REVIEW=""  # solo when the person chose it (REQ-178), or empty: team
 ADOPT_CODEOWNER=""     # --codeowner: who reviews the control files (REQ-141), or empty: no candidate
 ADOPT_HOOKS=1          # 0 = --skip-hooks
 ADOPT_CI=1             # 0 = --skip-ci
@@ -151,7 +150,6 @@ hook-checks = lint
 # Without this line Xaden looks at the project (package.json, pyproject.toml) when it checks.
 ${1:+expect = $(printf '%s' "$1" | tr ' ' ',')}
 EOF
-  [ -z "$ADOPT_SETTINGS_REVIEW" ] || printf '# The author may accept their own check-settings changes: a self-review, not a second pair of eyes (REQ-174).\nsettings-review = %s\n' "$ADOPT_SETTINGS_REVIEW"
   [ -z "$ADOPT_UPDATE_CHECK" ] || printf '# Look for a newer Xaden and outdated dependencies: off, or an interval such as 12h, 1d, 7d. It only reports.\nupdate-check = %s\n' "$ADOPT_UPDATE_CHECK"
   [ -z "$SCAN_TEST" ] || printf 'check.test = %s\n' "$SCAN_TEST"
   [ -z "$SCAN_LINT" ] || printf 'check.lint = %s\n' "$SCAN_LINT"
@@ -277,26 +275,36 @@ install_local_hooks() {
 # --- step 3: the CI workflow ------------------------------------------------------------
 
 apply_ci() {
-  local dir=$1 file=".github/workflows/xaden.yml"
-  mkdir -p "$dir/.github/workflows"
+  local dir=$1 workflows file
+  workflows="$(ci_workflow_dir "$dir")" # REQ-186: .forgejo/workflows on Forgejo
+  file="$workflows/xaden.yml"
+  mkdir -p "$dir/$workflows"
   sed -e "s/@VERSION@/$(running_version)/g" -e "s/@CHECKSUM@/$(running_checksum)/g" \
     -e "s/@DEFAULT_BRANCH@/$ADOPT_DEFAULT_BRANCH/g" "$SCAFFOLD_ROOT/scripts/adopt/ci.yml" >"$dir/$file"
   cat "$SCAFFOLD_ROOT/scripts/adopt/ci-commit-step.yml" >>"$dir/$file" # REQ-107: the step `xaden project pin` adds to older workflows
   note_footprint "$dir" file "$file"
   # REQ-160: the check of the settings runs from the base branch, so a pull request cannot edit or skip it
-  cp "$SCAFFOLD_ROOT/scripts/adopt/settings-gate.yml" "$dir/.github/workflows/xaden-settings.yml"
-  note_footprint "$dir" file ".github/workflows/xaden-settings.yml"
+  cp "$SCAFFOLD_ROOT/scripts/adopt/settings-gate.yml" "$dir/$workflows/xaden-settings.yml"
+  note_footprint "$dir" file "$workflows/xaden-settings.yml"
 }
 
 # apply_codeowners <dir> (REQ-141): a candidate CODEOWNERS file, never over the project's own; the team merges it.
+# Forgejo reads .forgejo/CODEOWNERS, whose rules are Go regular expressions, not gitignore patterns (REQ-186).
 apply_codeowners() {
-  local dir=$1 file=".github/CODEOWNERS-dist" path
-  mkdir -p "$dir/.github"
+  local dir=$1 owners_dir paths path
+  if [ "$(project_forge "$dir")" = forgejo ]; then
+    owners_dir=.forgejo
+    paths='^xaden/xaden\.conf$ ^xaden/baselines/.* ^AGENTS\.md$ ^\.forgejo/workflows/.*'
+  else
+    owners_dir=.github
+    paths='/xaden/xaden.conf /xaden/baselines/ /AGENTS.md /.github/workflows/'
+  fi
+  mkdir -p "$dir/$owners_dir"
   {
-    printf '# Candidate from Xaden: merge into .github/CODEOWNERS, then turn on "Require review from Code Owners" for the default branch.\n'
-    for path in /xaden/xaden.conf /xaden/baselines/ /AGENTS.md /.github/workflows/; do printf '%s %s\n' "$path" "$ADOPT_CODEOWNER"; done
-  } >"$dir/$file"
-  note_footprint "$dir" file "$file"
+    printf '# Candidate from Xaden: merge into %s/CODEOWNERS, then turn on "Require review from Code Owners" for the default branch.\n' "$owners_dir"
+    tr ' ' '\n' <<<"$paths" | while IFS= read -r path; do printf '%s %s\n' "$path" "$ADOPT_CODEOWNER"; done
+  } >"$dir/$owners_dir/CODEOWNERS-dist"
+  note_footprint "$dir" file "$owners_dir/CODEOWNERS-dist"
 }
 
 # --- step 4: the worktrees/ folder (REQ-090) ---------------------------------------------
