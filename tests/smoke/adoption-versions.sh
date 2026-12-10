@@ -534,6 +534,7 @@ test_pin_offers_ci_candidate() {
   git -C "$worktree" rm -q -f .github/workflows/xaden-settings.yml # a project adopted before REQ-160 has no such workflow
   printf '# Team\nown claude rule\n@AGENTS.md\n' >"$worktree/CLAUDE.md" # an adoption before REQ-193 left this line
   printf 'line CLAUDE.md\n' >>"$worktree/xaden/footprint.txt"
+  printf 'outside\n' >"$WORKDIR/outside-footprint" && ln -s "$WORKDIR/outside-footprint" "$worktree/xaden/footprint.txt.new"
   git -C "$worktree" add -A && git -C "$worktree" -c core.hooksPath=/dev/null commit -q -n -m "test: older workflow, signed only"
   fake_release "$releases" 9.9.8
   XADEN_RELEASES_URL="file://$releases" XADEN_HOME="$home" x_answers y "$worktree" project pin 9.9.8
@@ -550,6 +551,7 @@ test_pin_offers_ci_candidate() {
   assert "REQ-193 pin deletes CLAUDE.md" test ! -e "$upgraded/CLAUDE.md"
   assert "REQ-193 pin moves the text of CLAUDE.md to AGENTS.md" bash -c 'grep -qx "## Moved from CLAUDE.md" "$1" && grep -qx "own claude rule" "$1" && ! grep -qx "@AGENTS.md" "$1"' _ "$upgraded/AGENTS.md"
   assert "REQ-193 pin drops CLAUDE.md from the footprint" bash -c '! grep -q "CLAUDE.md" "$1"' _ "$upgraded/xaden/footprint.txt"
+  assert "REQ-193 pin does not write through a checked-in link beside the footprint" test "$(cat "$WORKDIR/outside-footprint")" = outside
   assert "REQ-193 the deletion is part of the upgrade commit" test -z "$(git -C "$upgraded" status --porcelain -- CLAUDE.md AGENTS.md)"
   rm "$upgraded/.github/workflows/xaden.yml-dist" "$upgraded/.github/workflows/xaden-settings.yml-dist"
   printf 'require-signature = true\n' >>"$upgraded/xaden/xaden.conf"

@@ -231,6 +231,7 @@ move_claude_md() {
   fi
   if [ -e "$claude" ] || [ -L "$claude" ]; then rm -f "$claude"; info "deleted CLAUDE.md"; fi
   if [ -f "$footprint" ] && grep -Eq '^(created-)?line CLAUDE\.md$' "$footprint"; then
+    rm -f "$footprint.new" # a checked-in link there must not be written through
     grep -Ev '^(created-)?line CLAUDE\.md$' "$footprint" >"$footprint.new" || true
     mv "$footprint.new" "$footprint"
   fi
