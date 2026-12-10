@@ -66,7 +66,7 @@ adopted_copy() {
 fake_release() {
   local dir=$1 version=$2 tree="$1/build/xaden-$2"
   rm -rf "$dir" && mkdir -p "$tree"
-  git -C "$SCAFFOLD_ROOT" ls-files -z | (cd "$SCAFFOLD_ROOT" && xargs -0 tar cf - 2>/dev/null) | tar xf - -C "$tree"
+  git -C "$SCAFFOLD_ROOT" ls-files -z | copy_files "$SCAFFOLD_ROOT" "$tree" --null -T - 2>/dev/null
   # REQ-080 this version has a prompt more and a prompt less than the one under test
   rm -f "$tree/template/prompts/release.md"
   printf -- '---\ntitle: A new prompt\n---\n' >"$tree/template/prompts/newthing.md"

@@ -57,6 +57,17 @@ extract_tree() {
   return "$rc"
 }
 
+# copy_files <src> <dest> <tar-args...>: copy what `tar -c <tar-args...>` selects in <src> into <dest>.
+# Through a file for the same reason as extract_tree (a tar-to-tar pipe dies of SIGPIPE on macOS).
+copy_files() {
+  local src=$1 dest=$2 file rc=0
+  shift 2
+  file="$(mktemp)" || return 1
+  if ! { tar -cf "$file" -C "$src" "$@" && tar -xf "$file" -C "$dest"; }; then rc=1; fi
+  rm -f "$file"
+  return "$rc"
+}
+
 # tree_checksum <dir> [like]: SHA-256 over the paths and contents of the files of an Xaden tree.
 # A git checkout counts the files its last commit puts into a release archive (maintainer files are
 # export-ignored, REQ-094), an extracted release all files; both give the same value for the same
