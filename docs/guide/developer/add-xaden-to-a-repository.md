@@ -158,6 +158,10 @@ Before the first pull request:
    translated `git rev-parse` error there, prefix the command with `LC_ALL=C`. With it `xaden check` shows the result of a
    delegated CI job, and adopt offers to open the pull request. Without it both say what to do by hand; nothing fails.
 
+Upgrading from 0.10.0 on a runner with jq 1.6 (Ubuntu 22.04 images): the job `settings` runs the Xaden of the default branch, and
+in 0.10.0 the label does not count there. The pull request of `xaden project pin` therefore stays red after the label; a repository
+admin merges that one pull request with the override of the branch protection. From 0.10.1 on the label works.
+
 ## Take it out again
 
 ```bash
