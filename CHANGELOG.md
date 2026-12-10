@@ -4,6 +4,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: 
 
 ## [Unreleased]
 
+## [0.10.2] - 2026-12-10
+
+### Changed
+- The Forgejo setup ran to the end on a self-hosted instance (pin, label, push after the label, delegated check); decision 0003 records the results, and "Add Xaden to a repository" says how a repository on 0.10.0 with a jq 1.6 runner merges the upgrade to 0.10.1 (REQ-189).
+
+### Fixed
+- `xaden core upgrade`, `xaden project pin --check`, the update check and the installer read the newest release from the redirect of `github.com/flo1o1/xaden-dev/releases/latest` instead of the GitHub API, whose limit of 60 lookups per hour per network made them fail with a bare `curl: (56) ... 403`. A failed lookup by hand now names the URL and the likely limit (REQ-191).
+
+
 ## [0.10.1] - 2026-12-09
 
 ### Changed
