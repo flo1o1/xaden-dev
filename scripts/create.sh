@@ -125,11 +125,11 @@ write_project_files() {
   printf '# Changelog\n\nFormat: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).\n\n## [Unreleased]\n' >"$dir/CHANGELOG.md"
 }
 
-# choose_assistants: Claude Code users get CLAUDE.md and the slash commands. Asked only in a plain run with a terminal.
+# choose_assistants: Claude Code users get the slash commands; Claude Code reads AGENTS.md itself (REQ-193). Asked only in a plain run with a terminal.
 choose_assistants() {
   [ -z "$ADOPT_ASSISTANTS" ] || return 0
   if [ "$AUTOPILOT" = 1 ] || ! has_terminal; then return 0; fi
-  if ask "Does your team use Claude Code? Xaden then adds CLAUDE.md with the line @AGENTS.md and the slash commands (/xaden-feature, /xaden-bugfix, ...)." y; then ADOPT_ASSISTANTS=claude; fi
+  if ask "Does your team use Claude Code? Xaden then adds the slash commands (/xaden-feature, /xaden-bugfix, ...)." y; then ADOPT_ASSISTANTS=claude; fi
 }
 
 # choose_remote: the remote Git URL, from --remote, else one question in a terminal (REQ-161). An invalid answer

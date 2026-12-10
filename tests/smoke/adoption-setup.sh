@@ -124,11 +124,11 @@ test_adopt_and_remove() {
   assert "adopt works on its own branch and worktree" test "$(git -C "$worktree" branch --show-current)" = "chore/adopt-xaden"
   assert "the default branch is untouched" test "$(git -C "$repo" rev-parse main)" = "$(git -C "$repo" rev-parse HEAD)"
   assert "the first commit message names Xaden" git -C "$worktree" log -1 --format=%s main..HEAD
-  changed="$(git -C "$worktree" diff --name-only main HEAD | grep -Ev '^(xaden/|AGENTS\.md$|CLAUDE\.md$|\.claude/commands/[a-z-]+\.md$|\.github/prompts/[a-z-]+\.prompt\.md$|\.agents/skills/[a-z-]+/SKILL\.md$|\.github/workflows/xaden(-settings)?\.yml$)' || true)"
-  assert "only xaden/, AGENTS.md, CLAUDE.md, the command files and the documented workflow change (REQ-073)" test -z "$changed"
+  changed="$(git -C "$worktree" diff --name-only main HEAD | grep -Ev '^(xaden/|AGENTS\.md$|\.claude/commands/[a-z-]+\.md$|\.github/prompts/[a-z-]+\.prompt\.md$|\.agents/skills/[a-z-]+/SKILL\.md$|\.github/workflows/xaden(-settings)?\.yml$)' || true)"
+  assert "only xaden/, AGENTS.md, the command files and the documented workflow change (REQ-073)" test -z "$changed"
   assert "README, docs, scripts and CHANGELOG are untouched (REQ-066)" test -z "$(git -C "$worktree" diff --name-only main HEAD -- README.md docs scripts CHANGELOG.md package.json Makefile .github/workflows/ci.yml)"
   assert "the existing workflow is untouched" cmp -s "$repo/.github/workflows/ci.yml" "$worktree/.github/workflows/ci.yml"
-  assert "CLAUDE.md is one line for Claude users" test "$(cat "$worktree/CLAUDE.md")" = "@AGENTS.md"
+  assert "REQ-193 Claude users get the commands and no CLAUDE.md" test ! -e "$worktree/CLAUDE.md" -a -f "$worktree/.claude/commands/xaden-feature.md"
   assert "AGENTS.md keeps the team's own text" grep -q 'Skip tests when in a hurry' "$worktree/AGENTS.md"
   assert "REQ-127 adopt adds no scoped AGENTS.md in a folder" test -z "$(cd "$worktree" && find . -name AGENTS.md -not -path './AGENTS.md' -not -path './.git/*' | head -n 1)"
   assert "AGENTS.md gets one marked block" test "$(grep -c 'xaden:begin' "$worktree/AGENTS.md")" = "1"
@@ -181,17 +181,36 @@ test_adopt_and_remove() {
 
   local claude="$WORKDIR/repos/claude" 
   make_repo "$claude" shop
-  printf '# Claude\n@AGENTS.md\n' >"$claude/CLAUDE.md"
+  printf '@AGENTS.md\n' >"$claude/CLAUDE.md"
   git -C "$claude" add -A && git -C "$claude" commit -q -m "docs: claude"
   x_in "$claude" project adopt --yes --assistants claude --skip-ci
-  assert "an existing CLAUDE.md that has the line stays as it is" cmp -s "$claude/CLAUDE.md" "$claude-adopt-xaden/CLAUDE.md"
+  assert "REQ-193 a CLAUDE.md that only imports AGENTS.md is deleted" test ! -e "$claude-adopt-xaden/CLAUDE.md"
+  assert "REQ-193 nothing moves from a CLAUDE.md that only imports AGENTS.md" bash -c '! grep -q "Moved from CLAUDE.md" "$1"' _ "$claude-adopt-xaden/AGENTS.md"
   local claude2="$WORKDIR/repos/claude2"
   make_repo "$claude2" shop
-  printf '# Claude\nown rules\n' >"$claude2/CLAUDE.md"
+  printf '# Claude\nown rules\n@AGENTS.md\n' >"$claude2/CLAUDE.md"
   git -C "$claude2" add -A && git -C "$claude2" commit -q -m "docs: claude"
-  x_in "$claude2" project adopt --yes --assistants claude --skip-ci
-  assert "an existing CLAUDE.md gains the line" test "$(tail -n 1 "$claude2-adopt-xaden/CLAUDE.md")" = "@AGENTS.md"
-  assert "an existing CLAUDE.md keeps its text" grep -q 'own rules' "$claude2-adopt-xaden/CLAUDE.md"
+  x_in "$claude2" project adopt --plan --assistants copilot --skip-ci
+  assert "REQ-193 the plan shows CLAUDE.md moving to AGENTS.md" bash -c 'grep -q "Moved from CLAUDE.md" "$1" && grep -q "CLAUDE.md" "$1"' _ "$XOUT"
+  assert "REQ-193 the plan changes no file" test -f "$claude2/CLAUDE.md" -a ! -e "$claude2-adopt-xaden"
+  x_in "$claude2" project adopt --yes --assistants copilot --skip-ci
+  assert "REQ-193 adopt deletes CLAUDE.md, whichever assistants are picked" test ! -e "$claude2-adopt-xaden/CLAUDE.md"
+  assert "REQ-193 the text of CLAUDE.md moves to the end of AGENTS.md, outside the markers" bash -c \
+    'tail -n 4 "$1" | grep -qx "## Moved from CLAUDE.md" && tail -n 2 "$1" | grep -qx "own rules" && ! grep -qx "@AGENTS.md" "$1"' _ "$claude2-adopt-xaden/AGENTS.md"
+  x_in "$claude2-adopt-xaden" project remove --yes
+  assert "REQ-193 remove keeps the moved text and brings no CLAUDE.md back" bash -c 'grep -qx "own rules" "$1/AGENTS.md" && test ! -e "$1/CLAUDE.md"' _ "$claude2-adopt-xaden"
+  local linked="$WORKDIR/repos/claude-link"
+  make_repo "$linked" shop
+  ln -s AGENTS.md "$linked/CLAUDE.md"
+  git -C "$linked" add -A && git -C "$linked" commit -q -m "docs: claude link"
+  x_in "$linked" project adopt --yes --assistants claude --skip-ci
+  assert "REQ-193 a CLAUDE.md that links to AGENTS.md is deleted" test ! -e "$linked-adopt-xaden/CLAUDE.md" -a ! -L "$linked-adopt-xaden/CLAUDE.md"
+  local other_link="$WORKDIR/repos/claude-other-link"
+  make_repo "$other_link" shop
+  printf 'own rules\n' >"$other_link/RULES-CLAUDE.md" && ln -s RULES-CLAUDE.md "$other_link/CLAUDE.md"
+  git -C "$other_link" add -A && git -C "$other_link" commit -q -m "docs: claude link"
+  x_in "$other_link" project adopt --yes --assistants claude --skip-ci
+  assert "REQ-193 any other link stays, with a warning" bash -c 'test -L "$1/CLAUDE.md" && grep -q "symbolic link" "$2"' _ "$other_link-adopt-xaden" "$XOUT"
 
   local empty="$WORKDIR/repos/empty"
   make_repo "$empty" empty
@@ -518,11 +537,12 @@ test_prompts_and_ignore_list() {
   local before
   before="$(git -C "$worktree" status --porcelain)"
   x_in "$worktree" core ignore-list
-  assert "the ignore list names the Xaden paths" test "$(cat "$XOUT")" = "$(printf 'xaden/\nAGENTS.md\nCLAUDE.md')"
+  assert "the ignore list names the Xaden paths" test "$(cat "$XOUT")" = "$(printf 'xaden/\nAGENTS.md')"
   assert "the ignore list changes no file" test "$(git -C "$worktree" status --porcelain)" = "$before"
-  rm "$worktree/CLAUDE.md"
+  printf '@AGENTS.md\n' >"$worktree/CLAUDE.md"
   x_in "$worktree" core ignore-list
-  assert "CLAUDE.md is listed only when present" test "$(cat "$XOUT")" = "$(printf 'xaden/\nAGENTS.md')"
+  assert "CLAUDE.md is listed only when present" test "$(cat "$XOUT")" = "$(printf 'xaden/\nAGENTS.md\nCLAUDE.md')"
+  rm "$worktree/CLAUDE.md"
 }
 
 # REQ-076 autopilot
@@ -583,7 +603,7 @@ test_new_project_layout() {
   x_in "$base" project create demo
   assert "an existing project is not created again" test "$XRC" -eq 2
   x_in "$base" project create --assistants claude with-claude
-  assert "--assistants claude adds CLAUDE.md with one line" test "$(cat "$base/with-claude/CLAUDE.md")" = "@AGENTS.md"
+  assert "REQ-193 --assistants claude adds the commands and no CLAUDE.md" test ! -e "$base/with-claude/CLAUDE.md" -a -f "$base/with-claude/.claude/commands/xaden-feature.md"
   x_in "$base" project create "Bad Name"
   assert "a bad project name is refused" test "$XRC" -ne 0
   GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=user.useConfigOnly GIT_CONFIG_VALUE_0=true x_in "$base" env -u GIT_AUTHOR_NAME -u GIT_AUTHOR_EMAIL -u GIT_COMMITTER_NAME -u GIT_COMMITTER_EMAIL "$XADEN" project create fails

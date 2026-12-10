@@ -27,7 +27,7 @@ Related: [[prompt-template]] · rules in `AGENTS.md` · requirements in `docs/re
 
 ## How to use with each tool
 
-- **Claude Code**: slash command above; it loads `AGENTS.md` through `CLAUDE.md`.
+- **Claude Code** (2.1.277 or later): slash command above; it reads `AGENTS.md` itself while the project has no `CLAUDE.md`.
 - **Aider / Cline / Continue / Cursor / Codex**: they read `AGENTS.md` (Aider via `.aider.conf.yml`);
   paste or reference the prompt file.
 

@@ -15,8 +15,8 @@
 #   --workflow    worktrees (one worktree per change, adds worktrees/) | branches (one branch at a time here)
 #   --init        no Git repository here: set one up with git init without asking (without it, a terminal gets the question)
 # The repository's own build, tests, docs and workflows are never changed: Xaden adds the folder
-# xaden/, a marked block in AGENTS.md, and for Claude Code users the line @AGENTS.md in CLAUDE.md
-# and one slash command file in .claude/commands/ for each prompt (existing files stay).
+# xaden/, a marked block in AGENTS.md (the text of a root CLAUDE.md moves there, REQ-193), and for Claude Code users
+# one slash command file in .claude/commands/ for each prompt (existing files stay).
 set -euo pipefail
 
 SCAFFOLD_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -148,14 +148,14 @@ choose_assistants() {
     return 0
   fi
   if [ -z "$detected" ]; then
-    if ask "Does your team use Claude Code? Xaden then adds CLAUDE.md with the line @AGENTS.md and the slash commands (/xaden-feature, /xaden-bugfix, ...)."; then
+    if ask "Does your team use Claude Code? Xaden then adds the slash commands (/xaden-feature, /xaden-bugfix, ...)."; then
       ADOPT_ASSISTANTS=claude
     fi
     return 0
   fi
   for name in $(printf '%s' "$detected" | tr ',' ' '); do
     case "$name" in
-      claude) question="Claude Code is used here. Add CLAUDE.md with the line @AGENTS.md and the slash commands (/xaden-feature, /xaden-bugfix, ...)?" ;;
+      claude) question="Claude Code is used here. Add the slash commands (/xaden-feature, /xaden-bugfix, ...)?" ;;
       copilot) question="GitHub Copilot is used here. Add the slash commands (/xaden-feature, /xaden-bugfix, ...) as prompt files in .github/prompts/?" ;;
       vibe) question="Mistral Vibe is used here. Add the slash commands (/xaden-feature, /xaden-bugfix, ...) as skills in .agents/skills/?" ;;
       codex) question="Codex CLI is used here. Add the commands (\$xaden-feature, \$xaden-bugfix, ...) as skills in .agents/skills/?" ;;

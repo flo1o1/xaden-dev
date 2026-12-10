@@ -1,7 +1,7 @@
 # Use Xaden with other assistants and local models
 
 The rules live in plain Markdown (`AGENTS.md`), so any tool works. Tool-specific files are
-thin pointers: `CLAUDE.md`, `.github/copilot-instructions.md`, `.clinerules`,
+thin pointers: `.github/copilot-instructions.md`, `.clinerules`,
 `.continue/rules/project.md`, `.aider.conf.yml`.
 
 Xaden needs an assistant that can read and edit your files and run commands. A chat window

@@ -6,7 +6,7 @@ How the Xaden repository is organised, and how the `xaden` command finds the Xad
 
 ```
 template/             the product: copied 1:1 into every new project
-  AGENTS.md CLAUDE.md .aider.conf.yml .clinerules .continue/ .github/ .claude/ .obsidian/
+  AGENTS.md .aider.conf.yml .clinerules .continue/ .github/ .claude/ .obsidian/
   prompts/            prompt library (open template/ or a project as Obsidian vault)
   docs/               user-guide, admin-guide, requirements, ADRs, clean-code, security, local-llm
   scripts/            setup, check, release, hooks, req, context-status, stacks/
@@ -18,7 +18,7 @@ xaden/                 the scaffold's own requirements, security reviews, threat
 inbox/                local drop zone (git-ignored contents)
 tests/smoke.sh        end-to-end test: generates a project and exercises its tooling;
                       areas in tests/smoke/ (one per epic)
-AGENTS.md CLAUDE.md   rules for maintaining the scaffold
+AGENTS.md             rules for maintaining the scaffold
 ```
 
 - **`template/` is the product.** Every tracked file in it is copied into new projects, so it holds no maintenance content and nothing personal. Its rules in `template/AGENTS.md` apply to the work on Xaden too.

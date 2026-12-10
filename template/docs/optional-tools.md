@@ -64,7 +64,7 @@ Before installing one, read its notes:
 - **Caveman**: its hooks need `node` on your PATH; other tools follow its `INSTALL.md`. It switches
   back to full sentences for security warnings and irreversible actions.
   Keep project files in normal prose: do not run its `/caveman-compress` on `AGENTS.md`,
-  `CLAUDE.md`, requirements or guides, and do not commit the always-on rule files
+  requirements or guides, and do not commit the always-on rule files
   `/caveman-init` writes.
 - **Token Optimizer**: run `/token-optimizer` once after installing to set up its hooks. License:
   PolyForm Noncommercial 1.0.0 plus a written small-business permission (fewer than 5 people and

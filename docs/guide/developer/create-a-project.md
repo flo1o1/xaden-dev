@@ -45,7 +45,7 @@ In a terminal, `create` asks for the remote Git URL, so the project is connected
 Nothing is copied from the Xaden folder into the project. The tooling stays in the installed Xaden, and the project
 pins the version it uses. See [Pin one Xaden version per project](../admin/pin-one-version-per-project.md).
 
-Claude Code users get `CLAUDE.md` with the single line `@AGENTS.md`. `xaden project create` asks when a terminal is attached;
+Claude Code users get the slash commands and no `CLAUDE.md`: Claude Code 2.1.277 and later reads `AGENTS.md` itself, in a folder you trust, while no `CLAUDE.md` exists there or above (REQ-193). `xaden project create` asks when a terminal is attached;
 `--assistants claude` answers it in advance; `--assistants claude,copilot,vibe,codex` also writes the slash commands of GitHub Copilot, Mistral Vibe and Codex CLI.
 
 ## Set up a stack in one step (autopilot)

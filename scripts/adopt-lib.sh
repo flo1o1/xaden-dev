@@ -207,14 +207,7 @@ apply_core() {
   write_requirement_indexes "$dir/xaden/requirements"
   if [ -f "$dir/AGENTS.md" ]; then note_footprint "$dir" block AGENTS.md; else note_footprint "$dir" created-block AGENTS.md; fi
   set_block "$dir/AGENTS.md" "$BLOCK_BEGIN" "$BLOCK_END" "$(agents_block)"
-  case ",$ADOPT_ASSISTANTS," in
-    *,claude,*)
-      if [ -f "$dir/CLAUDE.md" ]; then note_footprint "$dir" line CLAUDE.md; else note_footprint "$dir" created-line CLAUDE.md; fi
-      if ! grep -qx '@AGENTS.md' "$dir/CLAUDE.md" 2>/dev/null; then
-        { [ ! -s "$dir/CLAUDE.md" ] || { cat "$dir/CLAUDE.md"; [ -z "$(tail -c 1 "$dir/CLAUDE.md")" ] || printf '\n'; }
-          printf '@AGENTS.md\n'; } >"$dir/CLAUDE.md.new" && mv "$dir/CLAUDE.md.new" "$dir/CLAUDE.md"
-      fi ;;
-  esac
+  move_claude_md "$dir"
   [ -z "$(command_kinds "$ADOPT_ASSISTANTS")" ] || sync_commands "$dir" "$TOOLS_DIR" "$ADOPT_ASSISTANTS"
 }
 

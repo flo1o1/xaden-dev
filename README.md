@@ -15,7 +15,7 @@ relative to it.
 
 | Need | Solution |
 |------|----------|
-| One rule set for every LLM | `AGENTS.md` (+ `CLAUDE.md` imports it, other tools get pointer files) |
+| One rule set for every LLM | `AGENTS.md` (Claude Code reads it directly, other tools get pointer files) |
 | Clean code | Rules in `AGENTS.md`, details in `docs/clean-code.md`, review/refactor prompts |
 | Static analysis | `scripts/check.sh`: shellcheck, gitleaks, semgrep, per-stack linters/type/audit (Python, Node) |
 | Security | `docs/security.md`, `/xaden-security` and tool-agnostic `prompts/security-review.md` (OWASP WSTG based) |
@@ -38,7 +38,7 @@ kickoff, features, release, and updating existing projects.
 
 ```
 template/             the product: copied 1:1 into every new project
-  AGENTS.md CLAUDE.md .aider.conf.yml .clinerules .continue/ .github/ .claude/ .obsidian/
+  AGENTS.md .aider.conf.yml .clinerules .continue/ .github/ .claude/ .obsidian/
   prompts/            prompt library (open template/ or a project as Obsidian vault)
   docs/               user-guide, admin-guide, requirements, ADRs, clean-code, security, local-llm
   scripts/            setup, check, release, hooks, req, context-status, stacks/
@@ -48,7 +48,7 @@ xaden/                 the scaffold's own requirements, security reviews, threat
 inbox/                local drop zone (git-ignored contents)
 tests/smoke.sh        end-to-end test: generates a project and exercises its tooling;
                       areas in tests/smoke/ (one per epic), run one: tests/smoke.sh <area>
-AGENTS.md CLAUDE.md   rules for maintaining the scaffold
+AGENTS.md             rules for maintaining the scaffold
 ```
 
 ## Maintaining the scaffold
