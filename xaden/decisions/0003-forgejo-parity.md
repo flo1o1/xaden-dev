@@ -71,3 +71,16 @@ Found and fixed:
 - tea 0.16 recognises a missing repository only by git's English message (`LC_ALL=C`).
 - Forgejo warns that `permissions:` is not supported and runs the job anyway.
 
+Run to the end with Xaden 0.10.1 (2026-12-10):
+
+- `xaden project pin 0.10.1` kept `runs-on: xaden-ubuntu` in both workflows and wrote no `-dist` file.
+- After the pin pull request, the label counts on jq 1.6: `accepted by the label xaden-settings-accepted` in the
+  `settings` job, and the changed `mode` runs as changed.
+- A push after the label makes `settings` red again (`a label added earlier does not count`). The `xaden` job still
+  counts the label by presence, as designed (quick result only); the required `settings` check blocks the merge.
+- `delegate.e2e = ci:xaden` with `e2e` in `expect`: `xaden check` reports `DELEGATED: e2e (CI job xaden: passed)`,
+  read with `tea` from the commit statuses.
+
+Found: a repository pinned to 0.10.0 on a runner with jq 1.6 cannot accept the upgrade pull request to 0.10.1 through
+the label, because `settings` runs the Xaden of the base branch, which still has the jq error. A repository admin merges
+that one pull request with the override of the branch protection; from 0.10.1 on the label works.

@@ -21,7 +21,7 @@ The check of changed check settings (REQ-160) judges a pull request on Forgejo t
 - Given a Forgejo timeline that cannot be read or converted, then the label does not count.
 - Given GitHub, then nothing changes.
 - Given a runner with jq 1.6 (Ubuntu 22.04 images), then the label rule works there too, and any jq error is printed as a `WARNING` in the job log while the label does not count (found in the acceptance run, decision 0003).
-- Given the documentation, then it says that on Forgejo `pull_request_target` runs the workflow of the default branch, that the automatic token there has write permission (the workflow runs nothing of the pull request), that the job `settings` goes into the "Status check patterns" of the branch protection, and that the setup has not yet run on a Forgejo instance.
+- Given the documentation, then it says that on Forgejo `pull_request_target` runs the workflow of the default branch, that the automatic token there has write permission (the workflow runs nothing of the pull request), that the job `settings` goes into the "Status check patterns" of the branch protection, and what one run on a self-hosted Forgejo instance confirmed (decision 0003).
 
 Decision and sources: `xaden/decisions/0002-forgejo-settings-check.md`.
 

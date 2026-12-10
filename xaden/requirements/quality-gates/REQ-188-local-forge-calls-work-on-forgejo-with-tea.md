@@ -3,7 +3,7 @@ id: REQ-188
 type: job
 epic: quality-gates
 priority: should
-status: in-progress
+status: done
 updated: 2026-12-07
 paths: template/scripts/check.sh, scripts/adopt.sh, template/AGENTS.md
 ---

@@ -72,8 +72,8 @@ delegate.e2e = ci:integration
 
 `xaden check` then reports `DELEGATED: e2e (CI job integration: <state>)` and never counts it as passed. The job id must be a job in a
 workflow under `.github/workflows/` or `.forgejo/workflows/`; a missing one fails the check in `strict` mode, with `--strict` and in CI,
-and warns otherwise. The state is what this machine can tell for the current commit: with `gh` it is the job's result (`passed`,
-`failed`, `pending`, `not run for this commit`), without `gh` it is `not verified`, and in CI it is `runs in this CI`, because the job
+and warns otherwise. The state is what this machine can tell for the current commit: with `gh` (GitHub) or `tea` (Forgejo) it is the job's result (`passed`,
+`failed`, `pending`, `not run for this commit`), without that tool it is `not verified`, and in CI it is `runs in this CI`, because the job
 runs alongside. `xaden check --report` lists delegated checks in their own section. A delegated kind closes the gap of `expect`.
 
 Only a required status check guards the merge: add the job to the branch protection (or the ruleset). A private GitHub repository on
@@ -116,8 +116,9 @@ pull request cannot change its checker, and the workflow reads the timeline from
 not, counts as a push). Add `settings` to the "Status check patterns" of the branch protection. One difference: the automatic token
 has write permission there (the workflow runs nothing of the pull request, so no code of the pull request gets it). The main workflow
 `xaden.yml` runs on Forgejo as well (REQ-187); the setup is in [Add Xaden to a repository](add-xaden-to-a-repository.md#on-forgejo).
-The Forgejo path is tested against the API's format and with stand-ins for `tea`, not yet on a Forgejo instance; the reasons are in
-`xaden/decisions/0002-forgejo-settings-check.md` and `xaden/decisions/0003-forgejo-parity.md`.
+The Forgejo path ran on a self-hosted Forgejo 17 instance with its own runner (adopt, green and red pull requests, the label,
+a push after the label, a delegated check); the results are in `xaden/decisions/0003-forgejo-parity.md`, the reasons in
+`xaden/decisions/0002-forgejo-settings-check.md`.
 
 Limits: the label `xaden-settings-accepted` is as strong as the right to label (it counts from anyone who may label, after the last push), and the settings check of `xaden.yml` is still there for a quick local result but is not what the ruleset trusts. A team that wants a second person can add required review for `xaden/xaden.conf`, `xaden/baselines/` and the workflow folder on its forge (CODEOWNERS and branch protection); Xaden does not require it.
 A repository that was not adopted at the merge base, and every run outside a pull request, compares nothing.
