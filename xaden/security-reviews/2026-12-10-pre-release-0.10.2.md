@@ -7,7 +7,8 @@
 ## Scope
 
 Shipped code changed only in `scripts/fetch.sh` and `scripts/get-xaden.sh` (REQ-191): the lookup of the newest release. Not
-shipped: smoke tests, the requirement file and the changelog fragment, read for consistency only.
+shipped: smoke tests, the requirement file and the changelog fragment, read for consistency only. Merged from `main` after
+the review started (#182, REQ-189): guide text, decision 0003 and requirement status only, no code.
 
 ## Evidence
 
