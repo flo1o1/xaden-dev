@@ -344,6 +344,7 @@ sync_commands() {
     case " $wanted " in *" $file "*) continue ;; esac
     rm -f "${dir:?}/$file"
     (cd "$dir" && rmdir -p "$(dirname "$file")" 2>/dev/null) || true
+    rm -f "$dir/$FOOTPRINT_FILE.new" # a checked-in link there must not be written through
     grep -vxF "file $file" "$dir/$FOOTPRINT_FILE" >"$dir/$FOOTPRINT_FILE.new" || true
     mv "$dir/$FOOTPRINT_FILE.new" "$dir/$FOOTPRINT_FILE"
   done
